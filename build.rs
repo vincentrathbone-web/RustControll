@@ -90,8 +90,19 @@ fn install_android_deps() {
     println!("cargo:rustc-link-lib=OpenSLES");
 }
 
+// RustControll: compile the Slint screens with the Cupertino (light) style.
+#[cfg(feature = "slint")]
+fn build_slint() {
+    let config =
+        slint_build::CompilerConfiguration::new().with_style("cupertino-light".to_owned());
+    slint_build::compile_with_config("ui-slint/client-home.slint", config)
+        .expect("Slint UI failed to compile");
+}
+
 fn main() {
     hbb_common::gen_version();
+    #[cfg(feature = "slint")]
+    build_slint();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
     build_manifest();

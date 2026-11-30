@@ -29,6 +29,8 @@ pub mod ipc;
     feature = "flutter"
 )))]
 pub mod ui;
+#[cfg(all(feature = "slint", not(any(target_os = "android", target_os = "ios", feature = "flutter"))))]
+pub mod slint_ui;
 pub(crate) mod update_metadata;
 pub(crate) mod update_hash;
 #[cfg(target_os = "macos")]
@@ -49,6 +51,7 @@ mod clipboard;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod core_main;
 mod custom_server;
+pub mod rustcontroll;
 mod lang;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod port_forward;

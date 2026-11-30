@@ -18,6 +18,8 @@ fn main() {
 
 #[cfg(not(any(target_os = "android", target_os = "ios", feature = "flutter")))]
 fn main() -> std::process::ExitCode {
+    // RustControll: brand name and our own server, before the service control reads them.
+    rustcontroll::apply();
     #[cfg(windows)]
     if let Some(exit_code) = platform::handle_service_control() {
         return exit_code;
@@ -30,6 +32,9 @@ fn main() -> std::process::ExitCode {
     // as a non-zero process exit status for CLI callers.
     let exit_code = match crate::core_main::core_main() {
         Some(crate::core_main::CoreMainAction::StartUi(mut args)) => {
+            #[cfg(feature = "slint")]
+            slint_ui::start(&mut args);
+            #[cfg(not(feature = "slint"))]
             ui::start(&mut args);
             std::process::ExitCode::SUCCESS
         }

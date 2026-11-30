@@ -142,7 +142,17 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - GitHub Actions on a fork are off until turned on; RustDesk's own workflows are not ours (R0 task 6 adds our own).
 - ✅ **Server on vmcloud1** (`vmcloud1.controll.co.za`): hbbs and hbbr run natively (no Docker) from the official RustDesk server packages, with the key required. Server setup details are kept out of this public repo.
   - The public key is saved on this PC at `D:\Tools\rustcontroll-server.pub` (public by design; goes into the app in R0 step 5). **The private key `id_ed25519` must never leave the server; the user should back it up**, because losing it means rebuilding every client.
-- ⏳ Next: first stock RustDesk build once vcpkg finishes (was at 4/22 libraries), then bake in server + key, rename, Slint window, GitHub Actions build.
+- ✅ **Server + key built in, app renamed** (`src/rustcontroll.rs`, our own module so upstream merges stay easy):
+  - `apply()` sets `APP_NAME = "RustControll"`, `ORG = "za.co.controll"` and puts `custom-rendezvous-server`, `relay-server`, `key` (and an empty `api-server`) into `config::OVERWRITE_SETTINGS`, which users can't change.
+  - Called at the very top of `core_main()` and of `main()` (before the Windows service control).
+  - We did **not** fork `libs/hbb_common`; its stock `RENDEZVOUS_SERVERS` / `RS_PUB_KEY` constants are simply overridden at runtime.
+  - Still to do for branding (R4): icons, exe name (still `rustdesk.exe`), installer names.
+- ✅ **Slint option + first window:**
+  - `cargo build --features slint` uses Slint 1.19 (Cupertino light style, compiled in `build.rs` from `ui-slint/client-home.slint`).
+  - `src/slint_ui.rs`: with no arguments it shows the client Home window with the real ID, one-time code and server status (polled once a second from `ui_interface`). Any other mode (`--cm`, `--connect`, …) still falls back to the stock Sciter screens for now.
+  - Unit tests: `cargo test --features slint --lib -- rustcontroll slint_ui`.
+- ✅ **GitHub Actions workflow** `.github/workflows/rustcontroll-windows.yml`: LLVM 15.0.6 + vcpkg 9e593bb (+ cached binaries), unit tests, `cargo build --release --features slint`, uploads `rustdesk.exe`. **Actions are still off on the fork**; turning them on needs the user's OK (and RustDesk's own workflows should then be disabled so they don't run).
+- ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
 **Machine facts (30 Nov 2026)**
 - Installed: Rust 1.100, rustup 1.29, VS Build Tools 2022, LLVM 15.0.6, vcpkg. gh is signed in as `vincentrathbone-web`.

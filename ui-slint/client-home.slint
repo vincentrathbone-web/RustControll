@@ -1,0 +1,191 @@
+// RustControll client app: Home screen (first Slint window, R0).
+// Matches the "Client · Home" screen on the design canvas and prototype/src/client/App.tsx.
+// Colours follow the prototype's --rc-* tokens (prototype/src/shared/theme.css).
+
+import { Button } from "std-widgets.slint";
+
+export global Theme {
+    out property <color> bg: #f5f5f7;
+    out property <color> card: #ffffff;
+    out property <color> text: #1d1d1f;
+    out property <color> muted: #6e6e73;
+    out property <color> line: #e5e5ea;
+    out property <color> accent: #0071e3;
+    out property <color> green: #34c759;
+    out property <color> orange: #ff9f0a;
+    out property <color> red: #ff3b30;
+}
+
+component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+}
+
+component Label inherits Text {
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+export component ClientHome inherits Window {
+    // Branding (white-label placeholders until R4).
+    in property <string> app-name: "RustControll";
+    in property <string> company: "[YOUR COMPANY]";
+    in property <string> phone: "[PHONE]";
+    in property <string> email: "[EMAIL]";
+    in property <string> website: "[WEBSITE]";
+    in property <string> version: "";
+
+    // Live values from the RustDesk engine.
+    in property <string> device-id: "Waiting…";
+    in property <string> one-time-code: "";
+    // 1 = connected to our server, 0 = connecting, -1 = not connected.
+    in property <int> status: 0;
+    in-out property <bool> copied: false;
+
+    callback copy-id();
+    callback new-code();
+
+    title: app-name;
+    preferred-width: 420px;
+    preferred-height: 600px;
+    min-width: 360px;
+    min-height: 520px;
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+
+        // Header: logo placeholder + company.
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Rectangle {
+                width: 44px;
+                height: 44px;
+                border-radius: 10px;
+                background: Theme.accent;
+                Text {
+                    text: "RC";
+                    color: white;
+                    font-size: 18px;
+                    font-weight: 700;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: root.company;
+                    font-size: 17px;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                Text {
+                    text: "Remote support";
+                    font-size: 13px;
+                    color: Theme.muted;
+                }
+            }
+        }
+
+        // ID card.
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 6px;
+                HorizontalLayout {
+                    Label { text: "YOUR ID"; }
+                    Rectangle { }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 4px;
+                            background: root.status == 1 ? Theme.green : root.status == 0 ? Theme.orange : Theme.red;
+                        }
+                        Text {
+                            accessible-role: text;
+                            text: root.status == 1 ? "Ready" : root.status == 0 ? "Connecting…" : "Not connected";
+                            font-size: 12px;
+                            color: Theme.muted;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.device-id;
+                        font-size: 30px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { }
+                    Button {
+                        text: root.copied ? "Copied" : "Copy";
+                        clicked => { root.copy-id(); }
+                    }
+                }
+            }
+        }
+
+        // One-time code card.
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 6px;
+                Label { text: "ONE-TIME CODE"; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.one-time-code == "" ? "—" : root.one-time-code;
+                        font-size: 22px;
+                        font-weight: 600;
+                        letter-spacing: 2px;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { }
+                    Button {
+                        text: "New code";
+                        clicked => { root.new-code(); }
+                    }
+                }
+            }
+        }
+
+        Text {
+            text: "Give your ID to " + root.company + " when they ask. You will be asked to accept before anyone can see your screen.";
+            wrap: word-wrap;
+            font-size: 13px;
+            color: Theme.muted;
+        }
+
+        // Contact details.
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 4px;
+                Label { text: "NEED HELP?"; }
+                Text { text: root.phone; color: Theme.text; font-size: 14px; }
+                Text { text: root.email; color: Theme.text; font-size: 14px; }
+                Text { text: root.website; color: Theme.accent; font-size: 14px; }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; }
+
+        Text {
+            text: root.app-name + " " + root.version + " · Powered by RustDesk";
+            font-size: 11px;
+            color: Theme.muted;
+            horizontal-alignment: center;
+        }
+    }
+}

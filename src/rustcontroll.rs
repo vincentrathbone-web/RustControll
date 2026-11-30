@@ -1,0 +1,63 @@
+//! RustControll branding and built-in server settings.
+//!
+//! Everything that makes this fork "RustControll" instead of stock RustDesk lives here, so
+//! upstream RustDesk changes merge cleanly. The values are applied once, at the very start of
+//! `core_main`, before any config file is read (the config folder is named after `APP_NAME`).
+//!
+//! The server settings go into `OVERWRITE_SETTINGS`, which RustDesk treats as fixed: the
+//! settings screens can't change them and saved config can't replace them.
+
+use hbb_common::config;
+
+/// Shown in window titles and used for the config folder (`%APPDATA%\RustControll`).
+pub const APP_NAME: &str = "RustControll";
+/// Organisation ID (used for config paths on macOS/Linux; kept for completeness).
+pub const ORG: &str = "za.co.controll";
+
+/// Our own ID server (hbbs) on the VDS.
+pub const ID_SERVER: &str = "vmcloud1.controll.co.za";
+/// Our own relay server (hbbr) on the VDS.
+pub const RELAY_SERVER: &str = "vmcloud1.controll.co.za:21117";
+/// Public key of our server (`/var/lib/rustdesk-server/id_ed25519.pub`). Public by design.
+pub const SERVER_PUB_KEY: &str = "93ZymnOugjnxsrduwU250vO0qzGv3rrIm5o6FuGBYoc=";
+
+/// The fixed settings, as (RustDesk option name, value).
+pub fn fixed_settings() -> [(&'static str, &'static str); 4] {
+    [
+        ("custom-rendezvous-server", ID_SERVER),
+        ("relay-server", RELAY_SERVER),
+        ("key", SERVER_PUB_KEY),
+        // No RustDesk web console / address book server.
+        ("api-server", ""),
+    ]
+}
+
+/// Apply the brand and fixed server settings. Safe to call more than once.
+pub fn apply() {
+    *config::APP_NAME.write().unwrap() = APP_NAME.to_owned();
+    *config::ORG.write().unwrap() = ORG.to_owned();
+    let mut overwrite = config::OVERWRITE_SETTINGS.write().unwrap();
+    for (k, v) in fixed_settings() {
+        overwrite.insert(k.to_owned(), v.to_owned());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn server_settings_are_fixed() {
+        apply();
+        assert_eq!(config::APP_NAME.read().unwrap().as_str(), APP_NAME);
+        assert_eq!(config::Config::get_option("custom-rendezvous-server"), ID_SERVER);
+        assert_eq!(config::Config::get_option("relay-server"), RELAY_SERVER);
+        assert_eq!(config::Config::get_option("key"), SERVER_PUB_KEY);
+    }
+
+    #[test]
+    fn public_key_is_a_valid_ed25519_key() {
+        let bytes = hbb_common::base64::decode(SERVER_PUB_KEY).expect("base64");
+        assert_eq!(bytes.len(), 32);
+    }
+}
