@@ -78,8 +78,18 @@ See the README once it exists. In short:
   - `seed.ts`: the 9 example devices from the design canvas (5 online), with fake files. `world.ts` builds it all. `?fast=1` in the URL gives instant timing for browser tests.
   - `tests/engine.test.ts`: 21 tests, all green.
 
+- **P4 saved data done** (`src/data/`):
+  - `store.ts`: `Store` holds customers, devices and the session log in localStorage (key `rustcontroll.data.v1`).
+    - Validation messages are in plain English.
+    - `updateDeviceInfo` runs on every connect.
+    - `durationMinutes` rounds up to whole minutes for invoicing.
+  - `csv.ts`: Excel-friendly CSV (BOM, CRLF, quoted fields) with columns Date, Customer, Device, ID, Start, End, Duration (minutes), Notes. Plus `summarize` and `exportFileName`.
+  - `seedStore.ts`: the example data. Smith Dental in Nov 2026 has 7 sessions on 3 devices, 3 h 25 min, matching the design.
+  - `tests/data.test.ts`: 12 tests.
+- Added `.gitattributes` (LF line endings).
+
 **In progress**
-- P4: saved data (customers, devices, session log, notes) and CSV export.
+- P5: the 7 admin screens, each with a Playwright click-through test.
 
 **Outstanding (prototype plan)**
 1. Setup and tooling
