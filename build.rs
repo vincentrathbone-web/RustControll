@@ -95,7 +95,7 @@ fn install_android_deps() {
 fn build_slint() {
     let config =
         slint_build::CompilerConfiguration::new().with_style("cupertino-light".to_owned());
-    slint_build::compile_with_config("ui-slint/client-home.slint", config)
+    slint_build::compile_with_config("ui-slint/app.slint", config)
         .expect("Slint UI failed to compile");
 }
 

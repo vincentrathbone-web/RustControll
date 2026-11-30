@@ -22,11 +22,13 @@ pub const RELAY_SERVER: &str = "vmcloud1.controll.co.za:21117";
 pub const SERVER_PUB_KEY: &str = "93ZymnOugjnxsrduwU250vO0qzGv3rrIm5o6FuGBYoc=";
 
 /// The fixed settings, as (RustDesk option name, value).
-pub fn fixed_settings() -> [(&'static str, &'static str); 3] {
+pub fn fixed_settings() -> [(&'static str, &'static str); 4] {
     [
         ("custom-rendezvous-server", ID_SERVER),
         ("relay-server", RELAY_SERVER),
         ("key", SERVER_PUB_KEY),
+        // The customer must click Accept on every connection; passwords never let anyone in.
+        ("approve-mode", "click"),
     ]
 }
 
@@ -69,6 +71,8 @@ mod tests {
         assert_eq!(config::Config::get_option("relay-server"), RELAY_SERVER);
         assert_eq!(config::Config::get_option("key"), SERVER_PUB_KEY);
         assert!(config::Config::no_register_device());
+        assert!(hbb_common::password_security::approve_mode()
+            == hbb_common::password_security::ApproveMode::Click);
     }
 
     #[test]

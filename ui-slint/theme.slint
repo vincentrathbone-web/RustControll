@@ -1,0 +1,57 @@
+// Shared look for all RustControll Slint screens.
+// Colours follow the prototype's --rc-* tokens (prototype/src/shared/theme.css).
+
+export global Theme {
+    out property <color> bg: #f5f5f7;
+    out property <color> card: #ffffff;
+    out property <color> text: #1d1d1f;
+    out property <color> muted: #6e6e73;
+    out property <color> line: #e5e5ea;
+    out property <color> accent: #0071e3;
+    out property <color> green: #34c759;
+    out property <color> green-bg: #e8f8ec;
+    out property <color> orange: #ff9f0a;
+    out property <color> red: #ff3b30;
+    out property <color> bubble-me: #0071e3;
+    out property <color> bubble-them: #e9e9eb;
+}
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+}
+
+export component Label inherits Text {
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+// Big, full-width button (Accept / Deny / Disconnect).
+export component BigButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    callback clicked();
+
+    height: 44px;
+    border-radius: 10px;
+    background: primary ? (touch.pressed ? #005bbf : Theme.accent)
+              : danger ? (touch.pressed ? #d62f26 : Theme.red)
+              : (touch.pressed ? #dcdce0 : #e9e9eb);
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { clicked(); }
+
+    Text {
+        text: root.text;
+        color: root.primary || root.danger ? white : Theme.text;
+        font-size: 15px;
+        font-weight: 600;
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}

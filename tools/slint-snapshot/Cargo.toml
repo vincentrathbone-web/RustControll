@@ -3,7 +3,7 @@ name = "slint-snapshot"
 version = "0.1.0"
 edition = "2021"
 [dependencies]
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
+slint = { version = "1.19", features = ["renderer-software"] }
 png = "0.17"
 [build-dependencies]
 slint-build = "1.19"

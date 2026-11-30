@@ -1,33 +1,8 @@
 // RustControll client app: Home screen (first Slint window, R0).
 // Matches the "Client · Home" screen on the design canvas and prototype/src/client/App.tsx.
-// Colours follow the prototype's --rc-* tokens (prototype/src/shared/theme.css).
 
 import { Button } from "std-widgets.slint";
-
-export global Theme {
-    out property <color> bg: #f5f5f7;
-    out property <color> card: #ffffff;
-    out property <color> text: #1d1d1f;
-    out property <color> muted: #6e6e73;
-    out property <color> line: #e5e5ea;
-    out property <color> accent: #0071e3;
-    out property <color> green: #34c759;
-    out property <color> orange: #ff9f0a;
-    out property <color> red: #ff3b30;
-}
-
-component Card inherits Rectangle {
-    background: Theme.card;
-    border-radius: 12px;
-    border-width: 1px;
-    border-color: Theme.line;
-}
-
-component Label inherits Text {
-    color: Theme.muted;
-    font-size: 12px;
-    font-weight: 600;
-}
+import { Theme, Card, Label } from "theme.slint";
 
 export component ClientHome inherits Window {
     // Branding (white-label placeholders until R4).

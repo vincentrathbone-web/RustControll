@@ -1,11 +1,36 @@
 //! RustControll Slint screens (built with `--features slint`).
 //!
-//! R0: only the client Home window is in Slint. Any other mode (connection manager, remote
-//! session, install, …) still falls back to the stock RustDesk screens in `crate::ui`.
+//! In Slint so far:
+//! - no arguments: the client Home window (ID, one-time code, server status)
+//! - `--cm`: the incoming-connection window (Accept / Deny, then Connected with chat), see `cm`
+//!
+//! Any other mode (remote session, install, …) still falls back to the stock RustDesk screens
+//! in `crate::ui`.
 
 use hbb_common::log;
 
 slint::include_modules!();
+
+mod cm;
+
+/// First letter of a name, upper-cased, for the round avatar ("?" if empty).
+pub fn initial(name: &str) -> String {
+    name.trim()
+        .chars()
+        .next()
+        .map(|c| c.to_uppercase().collect())
+        .unwrap_or_else(|| "?".to_owned())
+}
+
+/// Seconds -> "m:ss", or "h:mm:ss" from one hour (same as `formatClock` in the prototype).
+pub fn format_clock(secs: u64) -> String {
+    let (h, m, s) = (secs / 3600, (secs / 60) % 60, secs % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
+}
 
 /// "184302557" -> "184 302 557" (same as `formatId` in the prototype).
 pub fn format_id(id: &str) -> String {
@@ -21,12 +46,16 @@ pub fn format_id(id: &str) -> String {
 }
 
 pub fn start(args: &mut [String]) {
-    if !args.is_empty() {
-        // Not built in Slint yet: use the stock screens.
-        crate::ui::start(args);
-        return;
-    }
-    if let Err(e) = run_home() {
+    let result = match args.first().map(|s| s.as_str()) {
+        None => run_home(),
+        Some("--cm") => cm::run(),
+        Some(_) => {
+            // Not built in Slint yet: use the stock screens.
+            crate::ui::start(args);
+            return;
+        }
+    };
+    if let Err(e) = result {
         log::error!("Slint window failed: {e}");
     }
 }
@@ -79,12 +108,25 @@ fn run_home() -> Result<(), slint::PlatformError> {
 
 #[cfg(test)]
 mod tests {
-    use super::format_id;
+    use super::{format_clock, format_id, initial};
 
     #[test]
     fn formats_nine_digit_ids() {
         assert_eq!(format_id("184302557"), "184 302 557");
         assert_eq!(format_id("12345"), "12345");
         assert_eq!(format_id(""), "");
+    }
+
+    #[test]
+    fn formats_clock() {
+        assert_eq!(format_clock(0), "0:00");
+        assert_eq!(format_clock(724), "12:04");
+        assert_eq!(format_clock(3725), "1:02:05");
+    }
+
+    #[test]
+    fn takes_initial() {
+        assert_eq!(initial(" vincent"), "V");
+        assert_eq!(initial(""), "?");
     }
 }
