@@ -33,3 +33,28 @@ test('capture admin screens', async ({ page }) => {
   await page.getByLabel('Device ID').fill('209 447 813');
   await shot('07-add');
 });
+
+test('capture client screens', async ({ context }) => {
+  const client = await context.newPage();
+  await client.setViewportSize({ width: 560, height: 720 });
+  const shot = (n: string) => client.screenshot({ path: `test-results/look/${n}.png` });
+  await client.goto('/client.html?fast=1&id=555123456');
+  await client.getByTestId('client-id').waitFor();
+  await shot('11-client-home');
+  const admin = await context.newPage();
+  await admin.goto('/?fast=1&reset=1');
+  await admin.getByRole('button', { name: 'Add device' }).click();
+  await admin.getByLabel('Device ID').fill('555123456');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Add device' }).click();
+  await admin.getByTestId('tile-555123456').getByRole('button', { name: /^New device/ }).dblclick();
+  await client.getByRole('button', { name: 'Accept' }).waitFor();
+  await shot('12-client-accept');
+  await client.getByRole('button', { name: 'Accept' }).click();
+  await admin.getByRole('button', { name: /^Chat/ }).click();
+  await admin.getByLabel('Message').fill("Hi, it's IT. Looking at the till printer now.");
+  await admin.keyboard.press('Enter');
+  await client.getByTestId('client-msg').waitFor();
+  await client.getByLabel('Message').fill('Thanks!');
+  await client.getByRole('button', { name: 'Send' }).click();
+  await shot('13-client-connected');
+});

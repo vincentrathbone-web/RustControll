@@ -7,5 +7,5 @@ test('admin app loads', async ({ page }) => {
 
 test('client app loads', async ({ page }) => {
   await page.goto('/client.html?fast=1');
-  await expect(page.getByText('Your ID')).toBeVisible();
+  await expect(page.getByText('Your ID', { exact: true })).toBeVisible();
 });

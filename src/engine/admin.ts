@@ -77,6 +77,8 @@ export class Session extends Emitter<SessionEvents> {
   currentDisplay = 0;
   delayMs = 0;
   lastScene: RemoteScene | null = null;
+  /** Latest message box, so a screen that starts listening late can still show it. */
+  lastMsgbox: SessionEvents['msgbox'] | null = null;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private stopWatching: (() => void) | null = null;
   private sawOffline = false;
@@ -383,7 +385,8 @@ export class Session extends Emitter<SessionEvents> {
   }
 
   private msg(type: MsgboxType, title: string, text: string, retry = false): void {
-    this.emit('msgbox', { type, title, text, retry });
+    this.lastMsgbox = { type, title, text, retry };
+    this.emit('msgbox', this.lastMsgbox);
   }
 
   private later(fn: () => void, ms = 0): void {

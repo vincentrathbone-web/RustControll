@@ -169,7 +169,8 @@ export class SessionManager extends Emitter<{ changed: Record<string, never>; en
     tab.msgbox = null;
     tab.scene = null;
     tab.attach(this.engine.connect(tab.peerId), (t, s) => this.listen(t, s));
-    if (tab.session.state === 'offline') tab.msgbox = { type: 'offline', title: 'Device is offline', text: 'This device is not connected to your server right now. Ask the customer to open the app.', retry: true };
+    // The session may already have said "connecting/waiting/offline" before we started listening.
+    if (tab.session.state !== 'connected') tab.msgbox = tab.session.lastMsgbox;
   }
 
   private listen(t: Tab, s: Session): (() => void)[] {

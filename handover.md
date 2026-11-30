@@ -98,8 +98,16 @@ See the README once it exists. In short:
   - `e2e/look.spec.ts`: run with `LOOK=1` to save screenshots to `test-results/look/`. The screenshots were checked against the design canvas and match.
   - **Small changes from the design:** the restart button asks for confirmation first, in an inline popover. Offline/denied/no-answer messages appear over the remote screen with Try again / Close.
 
+- **P6 client screens done** (`src/client/`):
+  - `main.tsx` keeps the client ID in localStorage; `?id=` overrides it and `?host=` sets the computer name.
+  - `App.tsx` has Home (logo, ID + copy, one-time code + refresh, contact details, credits), Accept (three switches, Deny/Accept), Connected (banner, timer, "Allowed" chips the customer can turn off mid-session, chat, Disconnect) and a restarting state.
+  - `e2e/two-window.spec.ts`: 6 tests with the admin and client apps open side by side. They cover accept with limited permissions, chat both ways, turning off the keyboard mid-session, deny, admin disconnect, device info filling in, and the client closing (device goes offline).
+- **Bug found and fixed by the two-window tests:** "Waiting for the customer" never showed, because the session said it before the screen started listening. `Session.lastMsgbox` fixes that.
+- `FAST_TIMING.acceptTimeoutMs` was raised to 15 s, so browser tests have time to click Accept.
+- `npm run verify` is all green: 34 unit tests and 23 browser tests (2 screenshot tests are skipped unless `LOOK=1`).
+
 **In progress**
-- P6: the client screens. `e2e/smoke.spec.ts` already expects the client Home screen ("Your ID"), so that one test fails until P6 lands.
+- P7: final pass (axe accessibility, keyboard walk-through, screenshot baselines, README).
 
 **Outstanding (prototype plan)**
 1. Setup and tooling

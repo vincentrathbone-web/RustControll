@@ -106,7 +106,7 @@ export const REAL_TIMING: Timing = {
 export const FAST_TIMING: Timing = {
   latencyMs: 1,
   acceptDelayMs: 20,
-  acceptTimeoutMs: 2000,
+  acceptTimeoutMs: 15_000,
   restartMs: 150,
   bytesPerSec: 200_000_000,
   tickMs: 10,
