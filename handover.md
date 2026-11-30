@@ -159,6 +159,8 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - Found and fixed: it kept posting device info to a non-existent web console on port 21114. Now `register-device = N` in `BUILTIN_SETTINGS` (see `builtin_settings()` in `src/rustcontroll.rs`).
   - Harmless log noise: IPv6 STUN errors (no IPv6 on this network).
   - Not checked yet: a screenshot of the live window (only the snapshot render in `docs/screens/`), and a real remote session between two PCs.
+- ⏸️ **GitHub Actions: the user said "Not now" (1 Dec 2026).** Leave Actions off; build on this PC. Don't ask again unless the user brings it up. When turned on: disable RustDesk's own workflows first, keep only `rustcontroll-windows.yml`.
+- **R0 left open:** icons + exe name (waits for the user's logo, R4) and Actions (paused). **Next milestone: R1, client app screens in Slint** (Accept and Connected screens, then a real two-PC session test).
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
 **Machine facts (30 Nov 2026)**
