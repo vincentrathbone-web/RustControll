@@ -1,7 +1,9 @@
-node_modules/
-dist/
-test-results/
-playwright-report/
+
+# RustControll prototype
+prototype/node_modules/
+prototype/dist/
+prototype/test-results/
+prototype/playwright-report/
 blob-report/
 .vite/
 *.log
