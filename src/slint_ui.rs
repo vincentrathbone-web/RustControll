@@ -42,7 +42,7 @@ fn run_home() -> Result<(), slint::PlatformError> {
     let weak = window.as_weak();
     window.on_copy_id(move || {
         let Some(w) = weak.upgrade() else { return };
-        let id = crate::ui_interface::get_id();
+        let id = crate::ipc::get_id();
         match arboard::Clipboard::new().and_then(|mut c| c.set_text(id)) {
             Ok(()) => w.set_copied(true),
             Err(e) => log::error!("Copy failed: {e}"),
@@ -57,7 +57,7 @@ fn run_home() -> Result<(), slint::PlatformError> {
         let Some(w) = weak.upgrade() else { return };
         let status = crate::ui_interface::get_connect_status();
         let id = if status.id.is_empty() {
-            crate::ui_interface::get_id()
+            crate::ipc::get_id()
         } else {
             status.id.clone()
         };

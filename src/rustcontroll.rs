@@ -22,23 +22,38 @@ pub const RELAY_SERVER: &str = "vmcloud1.controll.co.za:21117";
 pub const SERVER_PUB_KEY: &str = "93ZymnOugjnxsrduwU250vO0qzGv3rrIm5o6FuGBYoc=";
 
 /// The fixed settings, as (RustDesk option name, value).
-pub fn fixed_settings() -> [(&'static str, &'static str); 4] {
+pub fn fixed_settings() -> [(&'static str, &'static str); 3] {
     [
         ("custom-rendezvous-server", ID_SERVER),
         ("relay-server", RELAY_SERVER),
         ("key", SERVER_PUB_KEY),
-        // No RustDesk web console / address book server.
-        ("api-server", ""),
+    ]
+}
+
+/// Built-in switches, as (RustDesk option name, value).
+pub fn builtin_settings() -> [(&'static str, &'static str); 1] {
+    [
+        // We have no RustDesk web console (port 21114): don't send device info to one.
+        ("register-device", "N"),
     ]
 }
 
 /// Apply the brand and fixed server settings. Safe to call more than once.
 pub fn apply() {
     *config::APP_NAME.write().unwrap() = APP_NAME.to_owned();
-    *config::ORG.write().unwrap() = ORG.to_owned();
+    // RustDesk only has an ORG setting on macOS.
+    #[cfg(target_os = "macos")]
+    {
+        *config::ORG.write().unwrap() = ORG.to_owned();
+    }
     let mut overwrite = config::OVERWRITE_SETTINGS.write().unwrap();
     for (k, v) in fixed_settings() {
         overwrite.insert(k.to_owned(), v.to_owned());
+    }
+    drop(overwrite);
+    let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
+    for (k, v) in builtin_settings() {
+        builtin.insert(k.to_owned(), v.to_owned());
     }
 }
 
@@ -53,6 +68,7 @@ mod tests {
         assert_eq!(config::Config::get_option("custom-rendezvous-server"), ID_SERVER);
         assert_eq!(config::Config::get_option("relay-server"), RELAY_SERVER);
         assert_eq!(config::Config::get_option("key"), SERVER_PUB_KEY);
+        assert!(config::Config::no_register_device());
     }
 
     #[test]

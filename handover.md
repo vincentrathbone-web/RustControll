@@ -152,6 +152,13 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - `src/slint_ui.rs`: with no arguments it shows the client Home window with the real ID, one-time code and server status (polled once a second from `ui_interface`). Any other mode (`--cm`, `--connect`, …) still falls back to the stock Sciter screens for now.
   - Unit tests: `cargo test --features slint --lib -- rustcontroll slint_ui`.
 - ✅ **GitHub Actions workflow** `.github/workflows/rustcontroll-windows.yml`: LLVM 15.0.6 + vcpkg 9e593bb (+ cached binaries), unit tests, `cargo build --release --features slint`, uploads `rustdesk.exe`. **Actions are still off on the fork**; turning them on needs the user's OK (and RustDesk's own workflows should then be disabled so they don't run).
+- ✅ vcpkg libraries built (1.1 h) into `D:\Tools\vcpkg\installed\x64-windows-static`.
+- ⚠️ **Rust on this PC defaults to the GNU toolchain**, and RustDesk needs MSVC. Fixed with a local, uncommitted `rustup override set stable-x86_64-pc-windows-msvc` in the repo folder (Rust 1.100.1). If a build says `TARGET = x86_64-pc-windows-gnu`, the override is missing.
+- ✅ **First full build works** (1 Dec 2026): `cargo build --release --features slint` → `target\release\rustdesk.exe` (45 MB, 15 min first time). Only our own code needed fixes (`ipc::get_id`, `ORG` is macOS-only).
+- ✅ **Live test against vmcloud1:** the app opened a window titled "RustControll", stored config in `%APPDATA%\RustControll`, generated ID 393440915, and registered with our hbbs (hbbs log shows `update_pk 393440915`). Latency 30–54 ms.
+  - Found and fixed: it kept posting device info to a non-existent web console on port 21114. Now `register-device = N` in `BUILTIN_SETTINGS` (see `builtin_settings()` in `src/rustcontroll.rs`).
+  - Harmless log noise: IPv6 STUN errors (no IPv6 on this network).
+  - Not checked yet: a screenshot of the live window (only the snapshot render in `docs/screens/`), and a real remote session between two PCs.
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
 **Machine facts (30 Nov 2026)**

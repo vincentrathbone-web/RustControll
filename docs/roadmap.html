@@ -98,7 +98,7 @@ footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line)
 
 <script>
 // ===== Edit this data to tick tasks (done: true). Percentages are worked out from it. =====
-const UPDATED = '30 Nov 2026';
+const UPDATED = '1 Dec 2026';
 const GROUPS = [
   { name: 'Planning', targets: [
     { name: 'Plan and design', tasks: [
@@ -167,9 +167,11 @@ const GROUPS = [
     { name: 'R0 · Foundation', note: 'Own server and own RustDesk fork', tasks: [
       ['Public GitHub fork of RustDesk', true],
       ['Server (hbbs and hbbr) on the VDS with relay key', true],
-      ['Server address and key built into the app', false],
-      ['App name, company ID and icons changed', false],
-      ['Slint build option and first window', false],
+      ['Server address and key built into the app', true],
+      ['App name and company ID changed', true],
+      ['Icons and exe name changed', false],
+      ['Slint build option and first window', true],
+      ['First build connects to our server', true],
       ['Automatic builds on GitHub Actions', false],
     ]},
     { name: 'R1 · Client app in Slint', tasks: [
