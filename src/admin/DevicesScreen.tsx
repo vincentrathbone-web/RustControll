@@ -48,6 +48,7 @@ export function DevicesScreen({ onConnect, onDetails, onAdd, onNewCustomer, onSh
           <Button variant="plain" onClick={onNewCustomer}>+ New customer</Button>
         </nav>
         <main class="ad-content">
+          <span id="tile-hint" class="rc-visually-hidden">Double-click or press Enter to connect.</span>
           {customers.length === 0 && (
             <div class="ad-empty">
               <p>No customers yet. Add your first customer, then add their devices by ID.</p>
@@ -88,8 +89,7 @@ function DeviceTile({ device: d, online, selected, onSelect, onConnect, onDetail
   const name = d.hostname ?? 'New device';
   return (
     <li class="ad-tile" data-testid={`tile-${d.id}`}>
-      <button type="button" class="ad-tile__main" aria-pressed={selected}
-        aria-label={`${name}, ${online ? 'online' : 'offline'}, ID ${formatId(d.id)}. Double-click or press Enter to connect.`}
+      <button type="button" class="ad-tile__main" aria-pressed={selected} aria-describedby="tile-hint"
         onClick={onSelect} onDblClick={onConnect}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onConnect(); } }}>
         <div class={online ? 'ad-tile__thumb' : 'ad-tile__thumb is-offline'}>

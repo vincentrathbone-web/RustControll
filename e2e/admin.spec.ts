@@ -9,7 +9,7 @@ async function open(page: Page, query = 'fast=1&reset=1') {
 }
 
 async function connectReception(page: Page) {
-  await page.getByTestId(`tile-${RECEPTION}`).getByRole('button', { name: /^RECEPTION-PC/ }).dblclick();
+  await page.getByTestId(`tile-${RECEPTION}`).locator('.ad-tile__main').dblclick();
   await expect(page.getByTestId('remote-screen')).toBeVisible();
 }
 
@@ -27,25 +27,25 @@ test.describe('Devices screen', () => {
 
   test('single click selects, double-click connects', async ({ page }) => {
     await open(page);
-    const tile = page.getByTestId(`tile-${RECEPTION}`).getByRole('button', { name: /^RECEPTION-PC/ });
+    const tile = page.getByTestId(`tile-${RECEPTION}`).locator('.ad-tile__main');
     await tile.click();
     await expect(tile).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('remote-screen')).toHaveCount(0);
     await tile.dblclick();
-    await expect(page.getByRole('tab', { name: /^RECEPTION-PC/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^RECEPTION-PC/ })).toBeVisible();
     await expect(page.getByTestId('remote-screen')).toBeVisible();
   });
 
   test('Enter on a tile connects (keyboard)', async ({ page }) => {
     await open(page);
-    await page.getByTestId(`tile-${RECEPTION}`).getByRole('button', { name: /^RECEPTION-PC/ }).focus();
+    await page.getByTestId(`tile-${RECEPTION}`).locator('.ad-tile__main').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('remote-screen')).toBeVisible();
   });
 
   test('an offline device says so and offers Try again', async ({ page }) => {
     await open(page);
-    await page.getByTestId('tile-317650092').getByRole('button', { name: /^XRAY-WS01/ }).dblclick();
+    await page.getByTestId('tile-317650092').locator('.ad-tile__main').dblclick();
     await expect(page.getByRole('alertdialog')).toContainText('Device is offline');
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -135,10 +135,10 @@ test.describe('Remote session', () => {
     await open(page);
     await connectReception(page);
     await page.getByRole('button', { name: '‹ Devices' }).click();
-    await page.getByTestId('tile-209447813').getByRole('button', { name: /^DR-SMITH-LAPTOP/ }).dblclick();
-    await expect(page.getByRole('tab')).toHaveCount(2);
-    await page.getByRole('tab', { name: /^RECEPTION-PC/ }).click();
-    await expect(page.getByRole('tab', { name: /^RECEPTION-PC/ })).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('tile-209447813').locator('.ad-tile__main').dblclick();
+    await expect(page.locator('.ad-tab')).toHaveCount(2);
+    await page.getByRole('button', { name: /^RECEPTION-PC/ }).click();
+    await expect(page.getByRole('button', { name: /^RECEPTION-PC/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('disconnect asks for a note, which shows in history', async ({ page }) => {

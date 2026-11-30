@@ -143,7 +143,7 @@
 .ad-pane__list td { padding: 0; border-bottom: 1px solid var(--rc-bg); }
 .ad-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 110px; gap: 8px; width: 100%; align-items: center; padding: 8px 14px; border: none; background: transparent; text-align: left; cursor: pointer; }
 .ad-row:hover { background: #F7F7FA; }
-.ad-row[aria-selected='true'] { background: var(--rc-row-selected); }
+.ad-row[aria-pressed='true'] { background: var(--rc-row-selected); }
 .ad-row__name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .ad-row__size { text-align: right; color: var(--rc-text-3); }
 .ad-row__date { color: var(--rc-text-3); white-space: nowrap; }

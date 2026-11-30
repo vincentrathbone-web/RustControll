@@ -46,7 +46,7 @@ test('capture client screens', async ({ context }) => {
   await admin.getByRole('button', { name: 'Add device' }).click();
   await admin.getByLabel('Device ID').fill('555123456');
   await admin.getByRole('dialog').getByRole('button', { name: 'Add device' }).click();
-  await admin.getByTestId('tile-555123456').getByRole('button', { name: /^New device/ }).dblclick();
+  await admin.getByTestId('tile-555123456').locator('.ad-tile__main').dblclick();
   await client.getByRole('button', { name: 'Accept' }).waitFor();
   await shot('12-client-accept');
   await client.getByRole('button', { name: 'Accept' }).click();

@@ -106,8 +106,26 @@ See the README once it exists. In short:
 - `FAST_TIMING.acceptTimeoutMs` was raised to 15 s, so browser tests have time to click Accept.
 - `npm run verify` is all green: 34 unit tests and 23 browser tests (2 screenshot tests are skipped unless `LOOK=1`).
 
-**In progress**
-- P7: final pass (axe accessibility, keyboard walk-through, screenshot baselines, README).
+- **P7 final pass done:**
+  - `e2e/a11y.spec.ts` runs axe (WCAG 2.1 AA) on every admin and client screen and dialog, plus keyboard-only walk-throughs. It found and fixed:
+    - Tile names didn't match their visible text.
+    - The session tab list was missing proper tab semantics; it's now a `nav` of buttons with `aria-current`.
+    - File rows used `aria-selected` on buttons; they now use `aria-pressed`.
+  - `e2e/visual.spec.ts`: 6 screenshot baselines in `e2e/visual.spec.ts-snapshots/` (Windows, Chromium). Changing parts are masked.
+  - `README.md` covers how to run, test and how it all fits together.
+  - The Ctrl+Alt+Del screen now stays 3 s in every timing mode (before, it vanished too fast in fast mode for tests to see).
+- **Prototype complete:** P1–P7 are at 100%. `npm run verify` gives 34 unit tests and 29 browser tests (27 run, 2 screenshot-capture tests skipped unless `LOOK=1`), all green.
+
+**Outstanding / next**
+- **Next milestone: R0, Foundation (Rust)**. See the roadmap. Not started; it needs the user's input:
+  - GitHub account/repo name for the public fork.
+  - Access to the VDS for hbbs/hbbr.
+  - Whether to keep this prototype in the same repo (suggested: yes, under `prototype/`) or a separate one.
+- **Known prototype limits** (fine for now, fix in the Rust build):
+  - Dialogs close on Escape and focus their first field, but don't trap Tab focus inside.
+  - Fonts load from Google Fonts, so tests need internet. If they run offline, the screenshot baselines may differ.
+  - The CSV download uses the browser's download; the Rust build will use a Save dialog.
+  - Screenshot baselines are Windows-only (`-win32.png`).
 
 **Outstanding (prototype plan)**
 1. Setup and tooling

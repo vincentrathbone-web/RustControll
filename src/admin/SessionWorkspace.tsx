@@ -11,14 +11,14 @@ export function SessionWorkspace({ onBack }: { onBack: () => void }) {
   const tab = sessions.active;
   return (
     <div class="ad-body" style={{ flexDirection: 'column' }}>
-      <div class="ad-tabs" role="tablist" aria-label="Open sessions">
+      <nav class="ad-tabs" aria-label="Open sessions">
         <Button variant="plain" onClick={onBack} style={{ minHeight: 38 }}>‹ Devices</Button>
         {sessions.tabs.map((t) => {
           const name = store.device(t.peerId)?.hostname ?? t.session.peerInfo?.hostname ?? t.peerId;
           const active = t.peerId === sessions.activeId;
           return (
             <div key={t.peerId} class="ad-tab" data-active={active}>
-              <button type="button" role="tab" aria-selected={active} class="ad-tab__btn" onClick={() => sessions.select(t.peerId)}>
+              <button type="button" aria-current={active ? 'page' : undefined} class="ad-tab__btn" onClick={() => sessions.select(t.peerId)}>
                 <span aria-hidden="true" class={t.session.state === 'connected' ? 'rc-dot rc-dot--online' : 'rc-dot'} />
                 {name}
                 {t.unread > 0 && !active && <span class="ad-badge" aria-label={`${t.unread} new messages`}>{t.unread}</span>}
@@ -27,7 +27,7 @@ export function SessionWorkspace({ onBack }: { onBack: () => void }) {
             </div>
           );
         })}
-      </div>
+      </nav>
       {tab && <SessionView key={tab.peerId} tab={tab} />}
     </div>
   );
@@ -248,7 +248,7 @@ function Pane({ title, folder, selected, onSelect, onOpen, action }: {
             {(folder?.entries ?? []).map((e: FileEntry) => (
               <tr key={e.name}>
                 <td>
-                  <button type="button" class="ad-row" aria-selected={selected === e.name}
+                  <button type="button" class="ad-row" aria-pressed={selected === e.name}
                     onClick={() => onSelect(e.name)}
                     onDblClick={() => e.isDir && folder && onOpen(joinPath(folder.path, e.name))}
                     onKeyDown={(k) => { if (k.key === 'Enter' && e.isDir && folder) onOpen(joinPath(folder.path, e.name)); }}>

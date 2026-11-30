@@ -21,7 +21,7 @@ async function openBoth(context: BrowserContext): Promise<{ admin: Page; client:
 }
 
 async function requestConnection(admin: Page) {
-  await admin.getByTestId(`tile-${CLIENT_ID}`).getByRole('button', { name: /^New device/ }).dblclick();
+  await admin.getByTestId(`tile-${CLIENT_ID}`).locator('.ad-tile__main').dblclick();
   await expect(admin.getByRole('alertdialog')).toContainText('Waiting for the customer');
 }
 
@@ -48,7 +48,7 @@ test('customer accepts with limited permissions; chat works both ways; customer 
   await expect(client.getByText('Connected to [YOUR COMPANY]')).toBeVisible();
   await expect(client.getByRole('button', { name: 'Files' })).toHaveAttribute('aria-pressed', 'false');
   await expect(admin.getByText('Point of sale')).toBeVisible();
-  await expect(admin.getByRole('tab', { name: /FRONT-DESK-PC/ })).toBeVisible();
+  await expect(admin.getByRole('button', { name: /^FRONT-DESK-PC/ })).toBeVisible();
 
   // Files are off, so the admin sees a warning in file transfer.
   await admin.getByRole('button', { name: 'Files' }).click();

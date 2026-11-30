@@ -144,7 +144,7 @@ export class PeerEngine extends Emitter<CmEvents> {
         this.overlay = 'Windows Security';
         this.emit('info', { text: 'Ctrl+Alt+Del was sent by your IT support' });
         this.sendFrame();
-        setTimeout(() => { this.overlay = null; this.sendFrame(); }, this.net.timing.acceptDelayMs * 2);
+        setTimeout(() => { this.overlay = null; this.sendFrame(); }, 3000); // like the real Windows Security screen, it stays a few seconds
         return;
       case 'restart':
         if (!this.perms.keyboard) return;
