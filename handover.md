@@ -135,7 +135,14 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - User env vars: `VCPKG_ROOT=D:\Tools\vcpkg`, `LIBCLANG_PATH=C:\Program Files\LLVM\bin`.
   - The library build (`vcpkg install --triplet x64-windows-static`, run from the upstream clone) is running. Log: `D:\Tools\vcpkg-install.log`. Libraries go to `D:\Tools\vcpkg\installed`.
 - ✅ Prototype moved into `prototype/` (`git mv`; `node_modules` moved too). `.claude/launch.json` now runs `npm --prefix prototype run dev`. `npm run verify` from `prototype/` is still all green.
-- ⏳ Next: fork on GitHub, merge upstream into the root, server on vmcloud1, first stock build.
+- ✅ **Fork:** https://github.com/vincentrathbone-web/RustControll (public). Branch `master`.
+  - Our history was merged with RustDesk master e78e6ab (`--allow-unrelated-histories`). Our README stays; RustDesk's is `README-RUSTDESK.md`. `.gitignore` = RustDesk's plus our `prototype/...` lines.
+  - Remotes: `origin` = the fork, `upstream` = rustdesk/rustdesk. Submodule `libs/hbb_common` checked out (`git submodule update --init`).
+  - Before the first push, history was rewritten to remove a private server name from an old handover version. Keep private host names, emails and passwords out of this public repo.
+  - GitHub Actions on a fork are off until turned on; RustDesk's own workflows are not ours (R0 task 6 adds our own).
+- ✅ **Server on vmcloud1** (`vmcloud1.controll.co.za`): hbbs and hbbr run natively (no Docker) from the official RustDesk server packages, with the key required. Server setup details are kept out of this public repo.
+  - The public key is saved on this PC at `D:\Tools\rustcontroll-server.pub` (public by design; goes into the app in R0 step 5). **The private key `id_ed25519` must never leave the server; the user should back it up**, because losing it means rebuilding every client.
+- ⏳ Next: first stock RustDesk build once vcpkg finishes (was at 4/22 libraries), then bake in server + key, rename, Slint window, GitHub Actions build.
 
 **Machine facts (30 Nov 2026)**
 - Installed: Rust 1.100, rustup 1.29, VS Build Tools 2022, LLVM 15.0.6, vcpkg. gh is signed in as `vincentrathbone-web`.
