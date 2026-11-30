@@ -1,0 +1,142 @@
+/* RustControll shared look: Cupertino style, taken from the design canvas.
+   These tokens map 1:1 to the Slint theme later. */
+:root {
+  --rc-bg: #F2F2F7;
+  --rc-panel: #FFFFFF;
+  --rc-line: #E5E5EA;
+  --rc-line-strong: #D1D1D6;
+  --rc-text: #1C1C1E;
+  --rc-text-2: #6E6E73;
+  --rc-text-3: #3A3A3C;
+  --rc-link: #0060DF;
+  --rc-primary: #0066D6;
+  --rc-primary-hover: #0058B9;
+  --rc-on-primary: #FFFFFF;
+  --rc-danger: #D70015;
+  --rc-danger-hover: #B80012;
+  --rc-online: #34C759;
+  --rc-online-text: #1E7B34;
+  --rc-online-soft: #E8F7EC;
+  --rc-offline: #AEAEB2;
+  --rc-selected: #DDE8F8;
+  --rc-row-selected: #EAF2FD;
+  --rc-focus: #9CC3F5;
+  --rc-track-off: #E5E5EA;
+  --rc-bubble-them: #E9E9EB;
+  --rc-font: Inter, 'Segoe UI', system-ui, sans-serif;
+  --rc-mono: 'Cascadia Mono', ui-monospace, Consolas, monospace;
+  --rc-radius: 8px;
+  --rc-radius-lg: 12px;
+  --rc-control-h: 44px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--rc-font);
+  font-size: 13px;
+  color: var(--rc-text);
+  background: var(--rc-bg);
+  -webkit-font-smoothing: antialiased;
+}
+#app { height: 100%; }
+a { color: var(--rc-link); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--rc-focus); outline-offset: 2px; }
+.rc-visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Title bar */
+.rc-titlebar {
+  height: 36px; flex: 0 0 36px; background: var(--rc-panel); border-bottom: 1px solid var(--rc-line);
+  display: flex; align-items: center; justify-content: space-between; padding-left: 12px; user-select: none;
+}
+.rc-titlebar__title { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.rc-titlebar__logo { width: 18px; height: 18px; border-radius: 5px; background: var(--rc-primary); }
+.rc-titlebar__controls { display: flex; height: 36px; }
+.rc-titlebar__controls span { width: 46px; display: flex; align-items: center; justify-content: center; }
+
+/* Buttons */
+.rc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--rc-control-h); padding: 0 16px; border-radius: var(--rc-radius);
+  border: 1px solid var(--rc-line-strong); background: var(--rc-panel); color: var(--rc-text);
+  font-weight: 500; cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.rc-btn:hover { background: #F7F7FA; }
+.rc-btn:disabled { opacity: 0.5; cursor: default; }
+.rc-btn--primary { background: var(--rc-primary); border-color: var(--rc-primary); color: var(--rc-on-primary); }
+.rc-btn--primary:hover { background: var(--rc-primary-hover); }
+.rc-btn--danger { background: var(--rc-danger); border-color: var(--rc-danger); color: #FFFFFF; }
+.rc-btn--danger:hover { background: var(--rc-danger-hover); }
+.rc-btn--plain { border-color: transparent; background: transparent; color: var(--rc-link); padding: 0 8px; }
+.rc-btn--plain:hover { background: transparent; text-decoration: underline; }
+.rc-btn--pressed { background: var(--rc-selected); border-color: var(--rc-selected); }
+.rc-btn--icon { width: var(--rc-control-h); padding: 0; }
+.rc-btn--small { min-height: 36px; padding: 0 12px; }
+.rc-btn--block { width: 100%; }
+.rc-btn--big { min-height: 48px; border-radius: 10px; font-weight: 600; font-size: 14px; }
+
+/* Fields */
+.rc-field { display: flex; flex-direction: column; gap: 6px; }
+.rc-field > label { font-weight: 500; }
+.rc-input, .rc-select, .rc-textarea {
+  min-height: var(--rc-control-h); padding: 0 12px; border: 1px solid var(--rc-line-strong);
+  border-radius: var(--rc-radius); background: var(--rc-panel); color: var(--rc-text);
+}
+.rc-textarea { padding: 10px 12px; line-height: 1.5; resize: vertical; }
+.rc-input:focus, .rc-select:focus, .rc-textarea:focus { outline: 3px solid #CFE0F8; border-color: var(--rc-primary); }
+.rc-help { font-size: 12px; color: var(--rc-text-2); }
+.rc-help--ok { color: var(--rc-online-text); }
+.rc-help--error { color: var(--rc-danger); }
+
+/* Switch (Cupertino toggle around a real checkbox) */
+.rc-switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; cursor: pointer;
+}
+.rc-switch-row + .rc-switch-row { border-top: 1px solid var(--rc-bg); }
+.rc-switch-text { display: flex; flex-direction: column; gap: 2px; }
+.rc-switch-text b { font-weight: 500; }
+.rc-switch-text small { font-size: 12px; color: var(--rc-text-2); }
+.rc-switch { position: relative; display: inline-block; width: 51px; height: 31px; flex: 0 0 51px; }
+.rc-switch input { position: absolute; inset: 0; margin: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.rc-switch__track { position: absolute; inset: 0; border-radius: 16px; background: var(--rc-track-off); transition: background 0.2s; }
+.rc-switch__knob {
+  position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #FFFFFF; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); transition: transform 0.2s;
+}
+.rc-switch input:checked ~ .rc-switch__track { background: var(--rc-online); }
+.rc-switch input:checked ~ .rc-switch__knob { transform: translateX(20px); }
+.rc-switch input:focus-visible ~ .rc-switch__track { outline: 3px solid var(--rc-focus); outline-offset: 2px; }
+
+/* Pills and dots */
+.rc-pill {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px;
+  border-radius: 999px; background: var(--rc-bg); color: var(--rc-text-2); white-space: nowrap;
+}
+.rc-pill--online { background: var(--rc-online-soft); color: var(--rc-online-text); }
+.rc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rc-offline); flex: 0 0 8px; }
+.rc-dot--online { background: var(--rc-online); }
+
+/* Panels */
+.rc-panel { background: var(--rc-panel); border: 1px solid var(--rc-line); border-radius: var(--rc-radius-lg); }
+.rc-eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--rc-text-2); }
+
+/* Dialog */
+.rc-dialog-backdrop {
+  position: fixed; inset: 0; background: rgba(28, 28, 30, 0.35); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+}
+.rc-dialog {
+  width: 560px; max-width: 100%; max-height: 100%; overflow: auto; background: var(--rc-panel);
+  border: 1px solid var(--rc-line-strong); border-radius: var(--rc-radius); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  display: flex; flex-direction: column;
+}
+.rc-dialog__body { display: flex; flex-direction: column; gap: 18px; padding: 24px 28px; }
+.rc-dialog__body h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.rc-dialog__actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

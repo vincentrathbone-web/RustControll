@@ -57,8 +57,29 @@ See the README once it exists. In short:
 - The roadmap is now a list of targets with ticks and % complete, kept in `docs/roadmap.html`.
   - Tick tasks by editing the `GROUPS` data near the bottom of that file, set `UPDATED`, then republish to the artifact URL.
 
+- **P2 shared look done:**
+  - `src/shared/theme.css` holds the `--rc-*` tokens, which map 1:1 to a Slint theme later.
+  - `src/shared/ui.tsx` has TitleBar, Button, Switch (a real checkbox with `role="switch"`), OnlinePill, WallpaperThumb, Dialog and formatId.
+- **P3 fake engine done** (`src/engine/`):
+  - `types.ts`: event names copy RustDesk's `InvokeUiSession` / `InvokeUiCM` (`on_connected`, `set_peer_info`, `set_platform_additions`, `on_rgba`, `new_message`, `update_folder_files`, `job_progress`, `job_done`, `job_error`, `msgbox`, `close_success`, `add_connection`, `remove_connection` and others).
+  - `network.ts`: pretend ID server and relay.
+    - In-memory for one tab; BroadcastChannel for separate tabs.
+    - Presence heartbeat plus a timeout, like `REG_INTERVAL` / `REG_TIMEOUT`.
+    - `setCut(id)` simulates a dropped connection.
+  - `wire.ts`: the messages sent between admin and client.
+  - `peer.ts`: `PeerEngine`, the client side.
+    - Accept/Deny with permissions.
+    - Remembers the session, so a restart reconnects without asking again.
+    - `autoAccept` / `autoReply` for simulated customers.
+  - `admin.ts`: `AdminEngine` and `Session`.
+    - Connect, the waiting/offline/no-answer/denied states, chat, monitors, Ctrl+Alt+Del, clipboard.
+    - Remote and local folders; send/receive files with progress and cancel.
+    - Restart plus auto-reconnect; drop plus reconnect.
+  - `seed.ts`: the 9 example devices from the design canvas (5 online), with fake files. `world.ts` builds it all. `?fast=1` in the URL gives instant timing for browser tests.
+  - `tests/engine.test.ts`: 21 tests, all green.
+
 **In progress**
-- P2: shared Cupertino look.
+- P4: saved data (customers, devices, session log, notes) and CSV export.
 
 **Outstanding (prototype plan)**
 1. Setup and tooling
