@@ -88,8 +88,18 @@ See the README once it exists. In short:
   - `tests/data.test.ts`: 12 tests.
 - Added `.gitattributes` (LF line endings).
 
+- **P5 admin screens done** (`src/admin/`):
+  - `App.tsx` handles views (devices / details / sessions) and dialogs.
+  - `sessions.ts` (`SessionManager`) handles tabs, chat, transfers and folders, and writes the session log on connect/disconnect.
+  - Screens: `DevicesScreen.tsx`, `DeviceDetails.tsx`, `SessionWorkspace.tsx` (remote view, chat, file transfer) and `dialogs.tsx` (Add device, New customer, Session note, Export CSV).
+  - `src/shared/brand.ts` holds the white-label placeholders. `src/shared/format.ts` has the formatting helpers.
+  - `?reset=1` reloads the example data. `?fast=1` gives instant timing. `window.__rc` exposes world/store/sessions for tests.
+  - `e2e/admin.spec.ts`: 15 click-through tests, all green.
+  - `e2e/look.spec.ts`: run with `LOOK=1` to save screenshots to `test-results/look/`. The screenshots were checked against the design canvas and match.
+  - **Small changes from the design:** the restart button asks for confirmation first, in an inline popover. Offline/denied/no-answer messages appear over the remote screen with Try again / Close.
+
 **In progress**
-- P5: the 7 admin screens, each with a Playwright click-through test.
+- P6: the client screens. `e2e/smoke.spec.ts` already expects the client Home screen ("Your ID"), so that one test fails until P6 lands.
 
 **Outstanding (prototype plan)**
 1. Setup and tooling

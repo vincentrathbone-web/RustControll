@@ -75,6 +75,7 @@ export class Session extends Emitter<SessionEvents> {
   displays: DisplayInfo[] = [];
   permissions: Permissions = { keyboard: false, file: false, clipboard: false };
   currentDisplay = 0;
+  delayMs = 0;
   lastScene: RemoteScene | null = null;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private stopWatching: (() => void) | null = null;
@@ -210,7 +211,8 @@ export class Session extends Emitter<SessionEvents> {
         this.emit('set_displays', msg.displays);
         (Object.keys(this.permissions) as (keyof Permissions)[]).forEach((name) => this.emit('set_permission', { name, value: this.permissions[name] }));
         this.emit('set_connection_type', { secured: true, direct: true });
-        this.emit('update_quality_status', { delayMs: this.t.latencyMs * 2 + 4 });
+        this.delayMs = this.t.latencyMs * 2 + 4;
+        this.emit('update_quality_status', { delayMs: this.delayMs });
         this.setState('connected');
         this.emit('on_connected', { resumed: msg.resumed });
         return;
