@@ -116,11 +116,23 @@ See the README once it exists. In short:
   - The Ctrl+Alt+Del screen now stays 3 s in every timing mode (before, it vanished too fast in fast mode for tests to see).
 - **Prototype complete:** P1–P7 are at 100%. `npm run verify` gives 34 unit tests and 29 browser tests (27 run, 2 screenshot-capture tests skipped unless `LOOK=1`), all green.
 
-**Outstanding / next**
-- **Next milestone: R0, Foundation (Rust)**. See the roadmap. Not started; it needs the user's input:
-  - GitHub account/repo name for the public fork.
-  - Access to the VDS for hbbs/hbbr.
-  - Whether to keep this prototype in the same repo (suggested: yes, under `prototype/`) or a separate one.
+**Decided after the prototype**
+- The user chose to **start R0 (Rust foundation)** next.
+- The prototype moves into **`prototype/` in this same repo**.
+
+**R0 plan (waiting for the user's go-ahead on the outward-facing steps)**
+1. Move the prototype into `prototype/`. Fork rustdesk/rustdesk on GitHub as `vincentrathbone-web/RustControll` (public, AGPL), merge upstream into the repo root, and keep upstream's README as `README-RUSTDESK.md`.
+2. Install LLVM 15 and vcpkg (`VCPKG_COMMIT_ID` 9e593bb18ea69cc5095e012465dcd675a822ed0d, from upstream CI), then build the libraries listed in upstream `vcpkg.json`. About 10 GB.
+3. Build stock RustDesk to prove the toolchain. Upstream CI pins Rust 1.75 only because of Sciter; we try Rust 1.100 first because Slint needs a newer Rust.
+4. hbbs/hbbr on the VDS with the relay key; ports 21115–21119. SSH hosts on this PC are `vmcloud1`; the user has to say which one.
+5. Build the server address and key into the app; change APP_NAME / ORG.
+6. Add the `slint` cargo feature plus a first Slint window.
+7. GitHub Actions Windows build.
+
+**Machine facts (30 Nov 2026)**
+- Installed: Rust 1.100, rustup 1.29, VS Build Tools 2022. gh is signed in as `vincentrathbone-web`.
+- Missing: vcpkg, LLVM. 38 GB free on D:.
+- RustDesk reference clone: `D:\VS Code\rustdesk-upstream`.
 - **Known prototype limits** (fine for now, fix in the Rust build):
   - Dialogs close on Escape and focus their first field, but don't trap Tab focus inside.
   - Fonts load from Google Fonts, so tests need internet. If they run offline, the screenshot baselines may differ.
