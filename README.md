@@ -2,7 +2,12 @@
 
 A white-label, opt-in remote support tool: your own replacement for TeamViewer and AnyDesk.
 
-This repo is the **TypeScript prototype**. Every screen and flow runs in a browser against a **fake engine**, so it can all be tested automatically. The real app will use RustDesk's Rust engine with Slint screens (Windows only). Moving to it starts after this prototype.
+This repo holds two things:
+
+- **`prototype/`**: the finished **TypeScript prototype**. Every screen and flow runs in a browser against a **fake engine**, so it can all be tested automatically.
+- **The repo root** (work in progress): the real app, a fork of RustDesk's Rust engine with Slint screens (Windows only). RustDesk's own readme is kept as `README-RUSTDESK.md`.
+
+All commands and paths below are for the prototype, so run them from the `prototype/` folder.
 
 - Design canvas: https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf
 - Roadmap (targets and % complete): https://claude.ai/artifact/3xtGhfDc6Z5qmuYfVP44Uq. The source is `docs/roadmap.html`.
@@ -11,6 +16,7 @@ This repo is the **TypeScript prototype**. Every screen and flow runs in a brows
 ## Run it
 
 ```powershell
+cd prototype
 npm install
 npx playwright install chromium
 npm run dev

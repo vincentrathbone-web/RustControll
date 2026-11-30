@@ -4,7 +4,7 @@
     {
       "name": "rustcontroll-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": ["--prefix", "prototype", "run", "dev"],
       "port": 5180
     }
   ]

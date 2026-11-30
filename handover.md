@@ -34,7 +34,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 
 ## How to run and test
 
-See the README once it exists. In short:
+The prototype lives in `prototype/`. See the README. In short, from `prototype/`:
 
 - `npm run dev` starts the dev server.
 - `npm run verify` runs the type check, unit tests and browser tests.
@@ -124,14 +124,22 @@ See the README once it exists. In short:
 1. Move the prototype into `prototype/`. Fork rustdesk/rustdesk on GitHub as `vincentrathbone-web/RustControll` (public, AGPL), merge upstream into the repo root, and keep upstream's README as `README-RUSTDESK.md`.
 2. Install LLVM 15 and vcpkg (`VCPKG_COMMIT_ID` 9e593bb18ea69cc5095e012465dcd675a822ed0d, from upstream CI), then build the libraries listed in upstream `vcpkg.json`. About 10 GB.
 3. Build stock RustDesk to prove the toolchain. Upstream CI pins Rust 1.75 only because of Sciter; we try Rust 1.100 first because Slint needs a newer Rust.
-4. hbbs/hbbr on the VDS with the relay key; ports 21115–21119. SSH hosts on this PC are `vmcloud1`; the user has to say which one.
+4. hbbs/hbbr on the VDS (the user's SSH host alias `vmcloud1`) with Docker Compose and the relay key; ports 21115–21119.
 5. Build the server address and key into the app; change APP_NAME / ORG.
 6. Add the `slint` cargo feature plus a first Slint window.
 7. GitHub Actions Windows build.
 
+**R0 progress**
+- ✅ The user approved: public GitHub fork, LLVM 15 + vcpkg install, server on the VDS `vmcloud1` with Docker Compose.
+- ✅ LLVM 15.0.6 installed (winget). vcpkg cloned to `D:\Tools\vcpkg` at 9e593bb and bootstrapped.
+  - User env vars: `VCPKG_ROOT=D:\Tools\vcpkg`, `LIBCLANG_PATH=C:\Program Files\LLVM\bin`.
+  - The library build (`vcpkg install --triplet x64-windows-static`, run from the upstream clone) is running. Log: `D:\Tools\vcpkg-install.log`. Libraries go to `D:\Tools\vcpkg\installed`.
+- ✅ Prototype moved into `prototype/` (`git mv`; `node_modules` moved too). `.claude/launch.json` now runs `npm --prefix prototype run dev`. `npm run verify` from `prototype/` is still all green.
+- ⏳ Next: fork on GitHub, merge upstream into the root, server on vmcloud1, first stock build.
+
 **Machine facts (30 Nov 2026)**
-- Installed: Rust 1.100, rustup 1.29, VS Build Tools 2022. gh is signed in as `vincentrathbone-web`.
-- Missing: vcpkg, LLVM. 38 GB free on D:.
+- Installed: Rust 1.100, rustup 1.29, VS Build Tools 2022, LLVM 15.0.6, vcpkg. gh is signed in as `vincentrathbone-web`.
+- 38 GB free on D: before the vcpkg build.
 - RustDesk reference clone: `D:\VS Code\rustdesk-upstream`.
 - **Known prototype limits** (fine for now, fix in the Rust build):
   - Dialogs close on Escape and focus their first field, but don't trap Tab focus inside.
