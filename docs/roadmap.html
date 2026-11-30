@@ -1,0 +1,239 @@
+<title>Remote Support App Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: overall progress up top, then one target per row: name, % bar, ticked task list. */
+:root {
+  --bg: #F5F7FA; --surface: #FFFFFF; --line: #DCE1E8; --fg: #151A21; --muted: #5B6472;
+  --accent: #0066D6; --accent-soft: #E2ECFA; --ok: #1E7B34; --ok-soft: #E3F4E8; --track: #E6EAF0;
+  --font-body: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-head: "Space Grotesk", Inter, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1116; --surface: #161A21; --line: #2A313B; --fg: #E7EAEF; --muted: #9AA3B1;
+    --accent: #5AA2FF; --accent-soft: #15243A; --ok: #5FD07E; --ok-soft: #15301E; --track: #262D38; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1116; --surface: #161A21; --line: #2A313B; --fg: #E7EAEF; --muted: #9AA3B1;
+  --accent: #5AA2FF; --accent-soft: #15243A; --ok: #5FD07E; --ok-soft: #15301E; --track: #262D38; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap {
+  max-width: 860px; margin: 0 auto; padding-block: 36px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 32px;
+}
+h1, h2, h3 { font-family: var(--font-head); margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(26px, 5vw, 36px); font-weight: 600; }
+h2 { font-size: 20px; font-weight: 600; }
+h3 { font-size: 16px; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 10px; }
+
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.sum { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.sum .big { font-family: var(--font-head); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.bar.full > span { background: var(--ok); }
+
+section.group { display: flex; flex-direction: column; gap: 12px; }
+.group-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+
+details.target { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+details.target > summary {
+  list-style: none; cursor: pointer; padding: 14px 16px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 120px 48px; align-items: center; gap: 8px 16px;
+}
+details.target > summary::-webkit-details-marker { display: none; }
+details.target > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.tname { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tname small { color: var(--muted); font-size: 13px; }
+.pct { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.pct.full { color: var(--ok); }
+.badge { font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
+.badge.now { background: var(--accent-soft); color: var(--accent); }
+.badge.done { background: var(--ok-soft); color: var(--ok); }
+@media (max-width: 520px) {
+  details.target > summary { grid-template-columns: minmax(0, 1fr) 48px; }
+  details.target > summary .bar { grid-column: 1 / -1; grid-row: 2; }
+}
+ul.tasks { list-style: none; margin: 0; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 10px; }
+ul.tasks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; padding: 3px 0; }
+.tick { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line); display: inline-flex; align-items: center; justify-content: center; margin-top: 2px; }
+li.done .tick { background: var(--ok); border-color: var(--ok); }
+li.done .txt { color: var(--muted); }
+.later ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow" id="updated">Roadmap</span>
+    <h1>Remote Support App Roadmap</h1>
+    <p class="muted">RustControll: a white-label, opt-in TeamViewer and AnyDesk replacement. It is built first as a TypeScript prototype with a fake engine, so every screen can be tested automatically, and then rebuilt in Rust with Slint on RustDesk's engine. <a href="https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf" target="_blank" rel="noopener">Design canvas</a></p>
+  </header>
+
+  <div class="summary" id="summary"></div>
+  <div id="groups"></div>
+
+  <section class="group later">
+    <h2>Later (version 2)</h2>
+    <ul>
+      <li>Unattended access per device, only if the customer turns it on</li>
+      <li>"Request help" button in the client app</li>
+      <li>More device info (to be decided)</li>
+    </ul>
+    <p class="muted" style="font-size:13px">Not planned: syncing the device list through the VDS, session recording, remote command line, file transfer log, password lock on the admin app.</p>
+  </section>
+
+  <footer>Each target is a milestone. Percentages count ticked tasks. This page is updated as each task is finished.</footer>
+</div>
+
+<script>
+// ===== Edit this data to tick tasks (done: true). Percentages are worked out from it. =====
+const UPDATED = '30 Nov 2026';
+const GROUPS = [
+  { name: 'Planning', targets: [
+    { name: 'Plan and design', tasks: [
+      ['Feature list for admin and client apps', true],
+      ['Design canvas with all 10 screens', true],
+      ['Roadmap', true],
+    ]},
+  ]},
+  { name: 'Prototype (TypeScript, fake engine)', targets: [
+    { name: 'P1 · Setup and testing tools', note: 'Repo, build tools, automatic tests', tasks: [
+      ['Repo at D:\\VS Code\\RustControll with handover.md', true],
+      ['Vite, TypeScript and Preact', true],
+      ['Unit tests (Vitest)', true],
+      ['Browser tests in a hidden Chrome (Playwright)', true],
+      ['One command runs every check (npm run verify)', true],
+      ['RustDesk code cloned next to the project for reference', true],
+      ['Dev server shortcut for the browser pane', true],
+    ]},
+    { name: 'P2 · Shared Cupertino look', note: 'Colours, fonts and controls from the designs', tasks: [
+      ['Colours, fonts and spacing', false],
+      ['Window title bar', false],
+      ['Buttons, inputs and drop-downs', false],
+      ['Switches and status pills', false],
+      ['Wallpaper thumbnails', false],
+    ]},
+    { name: 'P3 · Fake engine', note: 'Pretend devices that act like RustDesk', tasks: [
+      ['Same event names as RustDesk\u2019s engine', false],
+      ['Pretend devices going online and offline', false],
+      ['Connect, Accept and Deny', false],
+      ['Pretend remote screen with two monitors', false],
+      ['Chat', false],
+      ['File lists and transfer progress', false],
+      ['Restart and reconnect', false],
+      ['Tests can force slow or dropped connections', false],
+    ]},
+    { name: 'P4 · Saved data and CSV', note: 'Customers, devices, sessions and notes', tasks: [
+      ['Customers and devices saved on this PC', false],
+      ['Session log: start, end, duration', false],
+      ['Notes on each session', false],
+      ['CSV export by customer and dates', false],
+      ['Tricky cases tested (commas in notes, sessions past midnight)', false],
+    ]},
+    { name: 'P5 · Admin screens', note: 'Seven screens, each with a click-through test', tasks: [
+      ['Devices (grouped by customer, double-click to connect)', false],
+      ['Add device', false],
+      ['Device details and history', false],
+      ['Remote session (tabs, monitors, Ctrl+Alt+Del, chat, restart)', false],
+      ['File transfer (two panes)', false],
+      ['Session ended note', false],
+      ['Export CSV', false],
+    ]},
+    { name: 'P6 · Client screens', note: 'Three screens and tests with both apps open', tasks: [
+      ['Home (logo, ID, one-time code, contact details)', false],
+      ['Accept request with switches', false],
+      ['Connected (chat, Disconnect)', false],
+      ['Tests with admin and client apps talking to each other', false],
+    ]},
+    { name: 'P7 · Final pass', note: 'Quality checks before moving to Rust', tasks: [
+      ['Accessibility checks (axe)', false],
+      ['Keyboard-only walk-through', false],
+      ['Saved screenshots to catch layout breaks', false],
+      ['README on how to run it', false],
+    ]},
+  ]},
+  { name: 'Real app (Rust, Slint, RustDesk engine)', targets: [
+    { name: 'R0 · Foundation', note: 'Own server and own RustDesk fork', tasks: [
+      ['Public GitHub fork of RustDesk', false],
+      ['Server (hbbs and hbbr) on the VDS with relay key', false],
+      ['Server address and key built into the app', false],
+      ['App name, company ID and icons changed', false],
+      ['Slint build option and first window', false],
+      ['Automatic builds on GitHub Actions', false],
+    ]},
+    { name: 'R1 · Client app in Slint', tasks: [
+      ['Home, Accept and Connected screens', false],
+      ['Receive-only lock', false],
+      ['Branded MSI and portable quick-support exe', false],
+      ['RustDesk and Slint credits', false],
+    ]},
+    { name: 'R2 · Admin app and remote view in Slint', tasks: [
+      ['Devices and Add device screens', false],
+      ['Remote session window', false],
+      ['Hooked into the engine\u2019s screen and message events', false],
+    ]},
+    { name: 'R3 · File transfer, chat and restart', tasks: [
+      ['Two-pane file transfer', false],
+      ['Chat on both sides', false],
+      ['Restart and reconnect', false],
+    ]},
+    { name: 'R4 · Device info, wallpaper and history', tasks: [
+      ['Client sends Windows version, brand, model and wallpaper', false],
+      ['Device details screen', false],
+      ['Session log, notes and CSV export', false],
+    ]},
+    { name: 'R5 · Polish, signing and first customers', tasks: [
+      ['Auto-update from GitHub Releases with own signing key', false],
+      ['Code signing certificate', false],
+      ['About screen with source link and credits', false],
+      ['Pilot with one or two customers', false],
+      ['One-page help guide for customers', false],
+    ]},
+  ]},
+];
+// ===== End of data =====
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const count = ts => ts.reduce((a, t) => [a[0] + t.tasks.filter(x => x[1]).length, a[1] + t.tasks.length], [0, 0]);
+const pct = ([d, n]) => n ? Math.round((d / n) * 100) : 0;
+const bar = p => `<div class="bar${p === 100 ? ' full' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>`;
+const tickSvg = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+document.getElementById('updated').textContent = 'Last updated ' + UPDATED;
+
+const all = count(GROUPS.flatMap(g => g.targets));
+const proto = count(GROUPS[1].targets);
+const rust = count(GROUPS[2].targets);
+const sumCard = (label, c) => `<div class="sum"><span class="eyebrow">${label}</span><span class="big">${pct(c)}%</span>${bar(pct(c))}<span class="muted" style="font-size:13px">${c[0]} of ${c[1]} tasks</span></div>`;
+document.getElementById('summary').innerHTML = sumCard('Overall', all) + sumCard('Prototype', proto) + sumCard('Real app', rust);
+
+let currentFound = false;
+document.getElementById('groups').innerHTML = GROUPS.map(g => {
+  const gc = count(g.targets);
+  return `<section class="group" style="margin-bottom:28px">
+    <div class="group-head"><h2>${esc(g.name)}</h2><span class="muted" style="font-variant-numeric:tabular-nums">${pct(gc)}% · ${gc[0]}/${gc[1]}</span></div>
+    ${g.targets.map(t => {
+      const c = count([t]); const p = pct(c);
+      let badge = '';
+      if (p === 100) badge = '<span class="badge done">Done</span>';
+      else if (!currentFound) { badge = '<span class="badge now">Working on now</span>'; currentFound = true; }
+      const open = badge.includes('now') ? ' open' : '';
+      return `<details class="target"${open}>
+        <summary><span class="tname"><h3>${esc(t.name)}${badge}</h3>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span>${bar(p)}<span class="pct${p === 100 ? ' full' : ''}">${p}%</span></summary>
+        <ul class="tasks">${t.tasks.map(([txt, done]) => `<li class="${done ? 'done' : ''}"><span class="tick" aria-label="${done ? 'Done' : 'Not done'}" role="img">${done ? tickSvg : ''}</span><span class="txt">${esc(txt)}</span></li>`).join('')}</ul>
+      </details>`;
+    }).join('')}
+  </section>`;
+}).join('');
+</script>

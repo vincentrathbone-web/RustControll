@@ -1,0 +1,74 @@
+# RustControll handover
+
+This is the shared log between sessions and agents, covering updates, plans and issues.
+
+**Rule:** after every update or turn, update this file first (what was done, what is still to do), then commit.
+Keep the roadmap current too: `docs/roadmap.html`, published at https://claude.ai/artifact/3xtGhfDc6Z5qmuYfVP44Uq. Republish it whenever a milestone finishes.
+
+## Project in one paragraph
+
+RustControll is a white-label, opt-in remote support tool that replaces TeamViewer and AnyDesk for a solo IT provider.
+
+- **End goal:** RustDesk's Rust engine plus Slint (Cupertino style) screens, Windows only, with the user's own hbbs/hbbr server on their VDS.
+- **Current stage:** a **TypeScript + Vite prototype with a fake engine**. This lets us build and test every screen and flow automatically in a browser. Once most features work, the screens get rebuilt in Rust/Slint.
+- **Design canvas:** https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf
+
+## Key decisions (do not re-ask)
+
+- **Admin app**
+  - Devices are stored on this PC only, grouped by customer company.
+  - Add a device by its 9-digit ID.
+  - Tiles show the customer's wallpaper. Double-click a tile to connect.
+  - Device info (Windows version, brand, model) refreshes on every connect.
+  - History per device: start, end, duration, notes, and CSV export for invoicing.
+  - Session tools: multi-monitor, Ctrl+Alt+Del, clipboard, tabs, chat, restart and reconnect.
+  - Dual-pane file transfer.
+  - No app lock.
+- **Client app**
+  - Receive only.
+  - Shows the logo, phone, email, website, ID and one-time code.
+  - Asks for Accept on every connection, with switches for mouse/keyboard, files and clipboard.
+  - Connected view has chat and a Disconnect button.
+- **Later (v2):** unattended access (customer opt-in) and a "Request help" button.
+- **Not wanted:** sync via VDS, session recording, remote terminal, file transfer log, app lock.
+
+## How to run and test
+
+See the README once it exists. In short:
+
+- `npm run dev` starts the dev server.
+- `npm run verify` runs the type check, unit tests and browser tests.
+
+## Session log
+
+### Session 1, 30 Nov 2026
+
+**Done**
+- Planned the features. Made the design canvas (10 screens) and the roadmap artifact.
+- Created the repo at `D:\VS Code\RustControll`.
+- Added this handover file.
+- **P1 setup done:**
+  - Vite 6, TypeScript 5 and Preact 10.
+  - Vitest with happy-dom (`tests/`). Playwright with Chromium (`e2e/`). It starts the dev server on port 5180 by itself.
+  - `npm run verify` runs typecheck, then unit tests, then browser tests. All are green, using smoke tests.
+  - Two pages: `index.html` (admin, `src/admin/main.tsx`) and `client.html` (client, `src/client/main.tsx`).
+  - `.claude/launch.json` sets up `rustcontroll-dev` for the browser pane.
+- RustDesk was shallow-cloned for reference to `D:\VS Code\rustdesk-upstream`. This is outside the repo; do not commit it.
+- The roadmap is now a list of targets with ticks and % complete, kept in `docs/roadmap.html`.
+  - Tick tasks by editing the `GROUPS` data near the bottom of that file, set `UPDATED`, then republish to the artifact URL.
+
+**In progress**
+- P2: shared Cupertino look.
+
+**Outstanding (prototype plan)**
+1. Setup and tooling
+2. Shared Cupertino look (tokens, buttons, switches, title bar)
+3. Fake engine (same event names as RustDesk's `InvokeUiSession` / `InvokeUiCM`)
+4. Saved data (customers, devices, sessions) and CSV export
+5. Admin screens (7) with click-through tests
+6. Client screens (3) with two-window tests
+7. Final pass: accessibility, screenshot baselines, README
+
+**Issues**
+- **Fixed: browserslist error.** `D:\VS Code\package.json` (a parent folder) has a WordPress browserslist config, which broke Vite's Babel step. Fixed by adding our own `browserslist` field to `package.json`. Keep that field.
+- **esbuild install script.** npm 11 warns that esbuild's install script is not approved. Builds work anyway, because the platform binary comes from an optional package.
