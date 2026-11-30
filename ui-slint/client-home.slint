@@ -127,9 +127,12 @@ export component ClientHome inherits Window {
                         vertical-alignment: center;
                     }
                     Rectangle { }
-                    Button {
-                        text: root.copied ? "Copied" : "Copy";
-                        clicked => { root.copy-id(); }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: root.copied ? "Copied" : "Copy";
+                            clicked => { root.copy-id(); }
+                        }
                     }
                 }
             }

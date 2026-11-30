@@ -72,3 +72,4 @@ blob-report/
 *.log
 .DS_Store
 .claude/settings.local.json
+tools/*/target/
