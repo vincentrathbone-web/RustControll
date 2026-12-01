@@ -289,6 +289,10 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - ✅ The exe icon was missing in Slint builds: upstream only embeds it with the old `inline` feature. `build.rs` now has `build_rustcontroll_resources()` (Slint release builds only), which adds the icon, RustDesk's usual DPI manifest, and our file details: ProductName "RustControll" / "RustControll Admin", Company "Controll IT Services (Pty) Ltd.", and a copyright line that credits RustDesk. Checked: both exes show the Controll icon and these details.
 - ✅ The Slint defaults in `ui-slint/*.slint` now hold the real details instead of `[YOUR COMPANY]` etc.
 - ✅ `website/help.html`, `website/index.html` and `help.pdf` are filled in and remade.
+- ✅ **RustControll app logo (user's pick, 1 Dec 2026):** "icon 3", a solid purple shield with a white PC screen holding an app window and a yellow mouse pointer below it. It was drawn from scratch after the user shared a reference line icon. Earlier rounds (mouse + lightning tiles, rusted shield) were not chosen; their drafts are in `res/brand/concepts/`.
+  - Files: `res/brand/app-icon.svg` / `.png` (512 px, transparent) and `res/brand/app-logo.svg` / `.png` (icon + "RustControll" wordmark).
+  - Used as the program and tray icon (`tools/make-icons.ps1` now reads `app-icon.png`), at the top of the client Home screen, at the top of the admin sidebar (with the name), and in the website/PDF header ("RustControll · Remote support by Controll IT Services").
+  - The Controll company logo (`res/brand/logo.png`) is no longer shown in the apps. It stays in the repo as the company asset.
 - ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
 
 **How to make a release (manual, Actions are off)**

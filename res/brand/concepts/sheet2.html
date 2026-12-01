@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#f5f5f7;font-family:"Segoe UI Variable","Segoe UI",sans-serif;color:#1d1d1f}
+.grid{display:grid;grid-template-columns:repeat(3,340px);gap:24px;padding:28px}
+.col{background:#fff;border-radius:18px;padding:20px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:18px}
+.big{display:flex;justify-content:center;margin-bottom:12px}
+.sizes{display:flex;gap:16px;align-items:flex-end;justify-content:center;margin-bottom:14px}
+.lock{display:flex;align-items:center;gap:10px;justify-content:center;padding:10px;border-radius:12px;background:#f5f5f7}
+.lock.dark{background:#1c1c1e;color:#f5f5f7;margin-top:8px}
+.word{font-size:24px;font-weight:700;letter-spacing:-0.02em}
+.word span{font-weight:500;opacity:.75}
+svg{display:block}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A90E6"/><stop offset="1" stop-color="#5B4FB5"/></linearGradient>
+<linearGradient id="pb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8E7FE8"/><stop offset="1" stop-color="#2F80ED"/></linearGradient>
+<linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7DE3FF"/><stop offset="1" stop-color="#B08CFF"/></linearGradient>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs></svg>
+<div class="grid">
+
+<div class="col"><h2>1 · Circle, zap carved in</h2><svg class="icon" viewBox="0 0 256 256">
+<circle cx="128" cy="128" r="120" fill="url(#p)"/>
+<rect x="82" y="46" width="92" height="160" rx="46" fill="#fff"/>
+<path d="M128 46V100M82 102H174" stroke="#7064C8" stroke-width="6"/>
+<polygon points="150,30 172,30 146,108 170,108 100,228 122,140 98,140" fill="#7064C8" stroke="#fff" stroke-width="0"/>
+</svg></div>
+
+<div class="col"><h2>2 · Zap strikes the mouse</h2><svg class="icon" viewBox="0 0 256 256">
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#p)"/>
+<rect x="78" y="92" width="100" height="144" rx="50" fill="none" stroke="#fff" stroke-width="12"/>
+<path d="M128 92V136M78 138H178" stroke="#fff" stroke-width="10"/>
+<polygon points="134,10 166,10 142,52 164,52 118,112 130,68 106,68" fill="#FFC83D" stroke="#6A5EC2" stroke-width="8" paint-order="stroke" stroke-linejoin="round"/>
+</svg></div>
+
+<div class="col"><h2>3 · Tilted, purple to blue</h2><svg class="icon" viewBox="0 0 256 256">
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#pb)"/>
+<g transform="rotate(-18 128 132)"><rect x="80" y="52" width="96" height="156" rx="48" fill="#fff"/><path d="M128 52V106M80 108H176" stroke="#5E79E0" stroke-width="7"/></g>
+<polygon points="168,14 194,14 160,104 186,104 92,244 118,140 90,140" fill="#FFC83D" stroke="#5E79E0" stroke-width="10" paint-order="stroke" stroke-linejoin="round"/>
+</svg></div>
+
+<div class="col"><h2>4 · Light tile</h2><svg class="icon" viewBox="0 0 256 256">
+<rect x="10" y="10" width="236" height="236" rx="56" fill="#fff" stroke="#E2E0F2" stroke-width="4"/>
+<rect x="80" y="52" width="96" height="152" rx="48" fill="none" stroke="#6A5EC2" stroke-width="12"/>
+<path d="M128 52V104M80 104H176" stroke="#6A5EC2" stroke-width="10"/>
+<polygon points="156,18 180,18 150,104 176,104 96,240 120,140 94,140" fill="#FFB800" stroke="#fff" stroke-width="10" paint-order="stroke" stroke-linejoin="round"/>
+</svg></div>
+
+<div class="col"><h2>5 · Zap inside the mouse</h2><svg class="icon" viewBox="0 0 256 256">
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#p)"/>
+<rect x="72" y="40" width="112" height="180" rx="56" fill="#fff"/>
+<polygon points="138,62 162,62 140,124 160,124 112,198 124,140 102,140" fill="#FFC83D" stroke="#6A5EC2" stroke-width="7" paint-order="stroke" stroke-linejoin="round"/>
+</svg></div>
+
+<div class="col"><h2>6 · Neon</h2><svg class="icon" viewBox="0 0 256 256">
+<rect x="8" y="8" width="240" height="240" rx="56" fill="#15131F"/>
+<g filter="url(#glow)"><rect x="80" y="52" width="96" height="152" rx="48" fill="none" stroke="url(#neon)" stroke-width="10"/>
+<path d="M128 52V104M80 104H176" stroke="url(#neon)" stroke-width="8"/>
+<polygon points="156,18 180,18 150,104 176,104 96,240 120,140 94,140" fill="#FFD84D" stroke="#15131F" stroke-width="9" paint-order="stroke" stroke-linejoin="round"/></g>
+</svg></div>
+
+</div>
+<script>
+document.querySelectorAll('.col').forEach(c=>{
+  const src=c.querySelector('svg.icon'); const html=src.outerHTML;
+  const mk=s=>{const d=document.createElement('div');d.innerHTML=html;const e=d.firstChild;e.setAttribute('width',s);e.setAttribute('height',s);e.removeAttribute('class');return e;};
+  const big=document.createElement('div');big.className='big';big.appendChild(mk(150));
+  const sizes=document.createElement('div');sizes.className='sizes';[48,32,16].forEach(s=>sizes.appendChild(mk(s)));
+  const l1=document.createElement('div');l1.className='lock';l1.appendChild(mk(40));l1.insertAdjacentHTML('beforeend','<div class="word"><span>Rust</span>Controll</div>');
+  const l2=l1.cloneNode(true);l2.className='lock dark';
+  src.replaceWith(big);c.append(sizes,l1,l2);
+});
+</script></body></html>

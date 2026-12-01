@@ -1,7 +1,7 @@
-# Makes the Windows icon files from the brand logo (res/brand/logo.png).
+# Makes the Windows icon files from the RustControll app icon (res/brand/app-icon.png).
 # Run from the repo root: pwsh tools/make-icons.ps1
 Add-Type -AssemblyName System.Drawing
-$src = [System.Drawing.Image]::FromFile((Resolve-Path "res/brand/logo.png"))
+$src = [System.Drawing.Image]::FromFile((Resolve-Path "res/brand/app-icon.png"))
 
 function Get-SquarePng([int]$size) {
     $bmp = New-Object System.Drawing.Bitmap $size, $size

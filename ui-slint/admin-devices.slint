@@ -335,6 +335,20 @@ export component AdminDevices inherits Window {
                     padding-top: 16px;
                     spacing: 2px;
                     alignment: start;
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-bottom: 14px;
+                        spacing: 8px;
+                        Image {
+                            width: 32px;
+                            height: 32px;
+                            source: @image-url("../res/brand/app-icon.png");
+                            image-fit: contain;
+                            accessible-role: image;
+                            accessible-label: "RustControll logo";
+                        }
+                        Text { text: "RustControll"; font-size: 17px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    }
                     HorizontalLayout { padding-left: 10px; padding-bottom: 6px; Label { text: "CUSTOMERS"; } }
                     for c in root.customers: SideItem {
                         text: c.name;
