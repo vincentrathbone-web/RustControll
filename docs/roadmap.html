@@ -77,7 +77,7 @@ footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line)
   <header>
     <span class="eyebrow" id="updated">Roadmap</span>
     <h1>Remote Support App Roadmap</h1>
-    <p class="muted">RustControll: a white-label, opt-in TeamViewer and AnyDesk replacement. It is built first as a TypeScript prototype with a fake engine, so every screen can be tested automatically, and then rebuilt in Rust with Slint on RustDesk's engine. <a href="https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf" target="_blank" rel="noopener">Design canvas</a></p>
+    <p class="muted">RustControll: a white-label, opt-in TeamViewer and AnyDesk replacement. It was built first as a TypeScript prototype with a fake engine, so every screen could be tested automatically, and is now being built in Rust with Slint on RustDesk's engine (Windows only). <a href="https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf" target="_blank" rel="noopener">Design canvas</a></p>
   </header>
 
   <div class="summary" id="summary"></div>
@@ -169,7 +169,8 @@ const GROUPS = [
       ['Server (hbbs and hbbr) on the VDS with relay key', true],
       ['Server address and key built into the app', true],
       ['App name and company ID changed', true],
-      ['Icons and exe name changed', false],
+      ['Program and tray icons changed', true],
+      ['Exe name changed (still rustdesk.exe)', false],
       ['Slint build option and first window', true],
       ['First build connects to our server', true],
       ['Automatic builds on GitHub Actions', false],
@@ -184,13 +185,16 @@ const GROUPS = [
     { name: 'R2 · Admin app and remote view in Slint', tasks: [
       ['Devices and Add device screens', true],
       ['Remote session window', true],
+      ['Switch between the customer’s monitors', false],
+      ['Copy and paste between the two PCs', false],
       ['Hooked into the engine\u2019s screen and message events', true],
       ['Mouse and keyboard tested on a second PC', false],
     ]},
     { name: 'R3 · File transfer, chat and restart', tasks: [
       ['Two-pane file transfer', true],
       ['Chat on both sides', true],
-      ['Restart and reconnect', true],
+      ['Reconnect', true],
+      ['Restart the customer’s PC (tested on a second PC)', false],
       ['Sessions start with sound off', true],
       ['Delete and rename in file transfer', false],
     ]},
@@ -209,6 +213,7 @@ const GROUPS = [
       ['Website: choose a host and go live', false],
       ['Fill in company name, phone, email, website and logo', true],
       ['RustControll app logo and icon (purple shield)', true],
+      ['First branded release (replaces the v0.5.1 test release)', false],
       ['Pilot with one or two customers', false],
     ]},
   ]},

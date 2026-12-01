@@ -9,9 +9,28 @@ Keep the roadmap current too: `docs/roadmap.html`, published at https://claude.a
 
 RustControll is a white-label, opt-in remote support tool that replaces TeamViewer and AnyDesk for a solo IT provider.
 
-- **End goal:** RustDesk's Rust engine plus Slint (Cupertino style) screens, Windows only, with the user's own hbbs/hbbr server on their VDS.
-- **Current stage:** a **TypeScript + Vite prototype with a fake engine**. This lets us build and test every screen and flow automatically in a browser. Once most features work, the screens get rebuilt in Rust/Slint.
+- **What it is:** RustDesk's Rust engine plus Slint (Cupertino style) screens, Windows only, with the user's own hbbs/hbbr server on their VDS. Two apps from one repo: the client (`--features slint`) and RustControll Admin (`--features admin`).
+- **History:** first a TypeScript + Vite prototype with a fake engine (`prototype/`, finished), then the real app (R0–R5).
 - **Design canvas:** https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf
+
+## Current state (1 Dec 2026)
+
+- **Version:** `VERSION = "0.5.1"` in `src/rustcontroll.rs`. Latest commit on `master` is pushed to GitHub.
+- **Release:** v0.5.1 on GitHub is a **test release** ("RustControll 0.5.1 (test)", notes say "Not for customers yet") but GitHub marks it "Latest", and the website's download button points to releases/latest. It was built **before** the branding and the shield logo. The next release must bump `VERSION` (e.g. 0.5.2) so installed copies see it.
+- **Unit tests:** 24 pass (re-run 2 Dec 2026; `cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
+- **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding.
+- **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, export "Open the folder", Remove device. Nothing has been tested between two real PCs yet.
+- **Not built:** MSI / portable exe and the exe name (still `rustdesk.exe`), service mode (and the wallpaper under SYSTEM), file delete/rename/multi-select, multi-monitor switching, clipboard work, website host, pilot. v2: unattended access, "Request help".
+
+## Plan (next steps, in order)
+
+1. **Second-PC test** (a second PC or VM): mouse, keyboard, wheel, Ctrl+letter shortcuts, Restart, and a real two-PC session. Also try "Open the folder" and Remove device.
+2. **Packaging:** exe names (`RustControll.exe`, `RustControll Admin.exe`), branded MSI and a portable quick-support exe, service mode, and the wallpaper under SYSTEM.
+3. **First branded release** (0.5.2 or later), replacing the v0.5.1 test release as "Latest".
+4. **File transfer and session extras:** delete, rename, multi-select; multi-monitor switching; clipboard.
+5. **Website:** choose a host and put `website/` live.
+6. **Pilot** with one or two customers.
+- Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
 ## Key decisions (do not re-ask)
 
@@ -27,7 +46,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
   - No app lock.
 - **Client app**
   - Receive only.
-  - Shows the logo, phone, email, website, ID and one-time code.
+  - Shows the logo, phone, email, website, ID and a check code (it unlocks nothing; see R1).
   - Asks for Accept on every connection, with switches for mouse/keyboard, files and clipboard.
   - Connected view has chat and a Disconnect button.
 - **R5 decisions (1 Dec 2026)**
@@ -39,10 +58,16 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 
 ## How to run and test
 
-The prototype lives in `prototype/`. See the README. In short, from `prototype/`:
+**Real app** (from the repo root, with `$env:VCPKG_ROOT='D:\Tools\vcpkg'` and `$env:LIBCLANG_PATH='C:\Program Files\LLVM\bin'`):
 
-- `npm run dev` starts the dev server.
-- `npm run verify` runs the type check, unit tests and browser tests.
+- Client: `cargo build --release --features slint`, then copy `target\release\rustdesk.exe` to `D:\Tools\rc-client\`.
+- Admin: `cargo build --release --features admin`, then copy it to `D:\Tools\rc-admin2\`.
+- Both write the same `target\release\rustdesk.exe`. A build takes 13–32 min; run it in the background.
+- Unit tests: `cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`.
+- Screen pictures: from `tools/slint-snapshot`, `cargo run --release -- ../../docs/screens`.
+- Live test on one PC: start the **admin first, then the client** (see `tools/live-test/README.md`).
+
+**Prototype** (from `prototype/`): `npm run dev` starts the dev server; `npm run verify` runs the type check, unit tests and browser tests.
 
 ## Session log
 
@@ -138,7 +163,7 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - ✅ The user approved: public GitHub fork, LLVM 15 + vcpkg install, server on the VDS `vmcloud1` with Docker Compose.
 - ✅ LLVM 15.0.6 installed (winget). vcpkg cloned to `D:\Tools\vcpkg` at 9e593bb and bootstrapped.
   - User env vars: `VCPKG_ROOT=D:\Tools\vcpkg`, `LIBCLANG_PATH=C:\Program Files\LLVM\bin`.
-  - The library build (`vcpkg install --triplet x64-windows-static`, run from the upstream clone) is running. Log: `D:\Tools\vcpkg-install.log`. Libraries go to `D:\Tools\vcpkg\installed`.
+  - The library build (`vcpkg install --triplet x64-windows-static`, run from the upstream clone) finished (see below). Log: `D:\Tools\vcpkg-install.log`. Libraries go to `D:\Tools\vcpkg\installed`.
 - ✅ Prototype moved into `prototype/` (`git mv`; `node_modules` moved too). `.claude/launch.json` now runs `npm --prefix prototype run dev`. `npm run verify` from `prototype/` is still all green.
 - ✅ **Fork:** https://github.com/vincentrathbone-web/RustControll (public). Branch `master`.
   - Our history was merged with RustDesk master e78e6ab (`--allow-unrelated-histories`). Our README stays; RustDesk's is `README-RUSTDESK.md`. `.gitignore` = RustDesk's plus our `prototype/...` lines.
@@ -151,10 +176,10 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - `apply()` sets `APP_NAME = "RustControll"`, `ORG = "za.co.controll"` and puts `custom-rendezvous-server`, `relay-server`, `key` (and an empty `api-server`) into `config::OVERWRITE_SETTINGS`, which users can't change.
   - Called at the very top of `core_main()` and of `main()` (before the Windows service control).
   - We did **not** fork `libs/hbb_common`; its stock `RENDEZVOUS_SERVERS` / `RS_PUB_KEY` constants are simply overridden at runtime.
-  - Still to do for branding (R4): icons, exe name (still `rustdesk.exe`), installer names.
+  - Icons were done later (see Branding). Still to do: exe name (still `rustdesk.exe`) and installer names (packaging).
 - ✅ **Slint option + first window:**
   - `cargo build --features slint` uses Slint 1.19 (Cupertino light style, compiled in `build.rs` from `ui-slint/client-home.slint`).
-  - `src/slint_ui.rs`: with no arguments it shows the client Home window with the real ID, one-time code and server status (polled once a second from `ui_interface`). Any other mode (`--cm`, `--connect`, …) still falls back to the stock Sciter screens for now.
+  - `src/slint_ui.rs`: with no arguments it shows the client Home window with the real ID, one-time code and server status (polled once a second from `ui_interface`). At the time, other modes fell back to Sciter; since R1–R3 `--cm`, `--connect` and `--file-transfer` all have Slint windows.
   - Unit tests: `cargo test --features slint --lib -- rustcontroll slint_ui`.
 - ✅ **GitHub Actions workflow** `.github/workflows/rustcontroll-windows.yml`: LLVM 15.0.6 + vcpkg 9e593bb (+ cached binaries), unit tests, `cargo build --release --features slint`, uploads `rustdesk.exe`. **Actions are still off on the fork**; turning them on needs the user's OK (and RustDesk's own workflows should then be disabled so they don't run).
 - ✅ vcpkg libraries built (1.1 h) into `D:\Tools\vcpkg\installed\x64-windows-static`.
@@ -163,9 +188,9 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - ✅ **Live test against vmcloud1:** the app opened a window titled "RustControll", stored config in `%APPDATA%\RustControll`, generated ID 393440915, and registered with our hbbs (hbbs log shows `update_pk 393440915`). Latency 30–54 ms.
   - Found and fixed: it kept posting device info to a non-existent web console on port 21114. Now `register-device = N` in `BUILTIN_SETTINGS` (see `builtin_settings()` in `src/rustcontroll.rs`).
   - Harmless log noise: IPv6 STUN errors (no IPv6 on this network).
-  - Not checked yet: a screenshot of the live window (only the snapshot render in `docs/screens/`), and a real remote session between two PCs.
+  - Live windows were captured later (R1/R2, `docs/screens/live-*.png`). A real remote session between two PCs is still not done.
 - ⏸️ **GitHub Actions: the user said "Not now" (1 Dec 2026).** Leave Actions off; build on this PC. Don't ask again unless the user brings it up. When turned on: disable RustDesk's own workflows first, keep only `rustcontroll-windows.yml`.
-- **R0 left open:** icons + exe name (waits for the user's logo, R4) and Actions (paused). **Next milestone: R1, client app screens in Slint** (Accept and Connected screens, then a real two-PC session test).
+- **R0 left open:** exe name (packaging) and Actions (paused). Icons are done (Branding).
 ### R1 progress (1 Dec 2026)
 
 - ✅ **Click-to-accept only:** `approve-mode = click` in the fixed settings. Every connection waits for the customer's Accept; passwords never let anyone in.
@@ -185,7 +210,7 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - ⚠️ Gotchas:
   - The stock Sciter windows are blank unless started with the repo as the working folder (they load `src/ui/*`).
   - Slint's Cupertino switches use the Windows accent colour (purple on this PC). Pin our blue later.
-  - Chat from the client side and admin→client chat were not live-tested yet (the admin side is still stock Sciter).
+  - Chat both ways was live-tested later, in R3. The `admin-test` Sciter copy is no longer used (the real admin app replaced it in R2).
 - **R1 still open:** branded MSI + portable quick-support exe.
 - Unit tests: 7 (`cargo test --release --features slint --lib -- rustcontroll slint_ui`).
 
@@ -212,7 +237,7 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - Live screenshot: `docs/screens/live-admin-devices.png`. Session captures are not kept, because they show this PC's desktop.
 - ⚠️ **One-PC quirk:** both copies share one ID here, so the server's stored key can mismatch ("pk mismatch, fall back to non-secure"). The session window then asks "Insecure connection… Continue anyway?". On real customer PCs this should not happen.
 - ⚠️ **Not live-tested yet:** mouse and keyboard input (testing on one PC would type into this PC's own desktop). Test with a second PC or VM. Also untested: wheel direction and Ctrl+letter shortcuts.
-- **R2 still open (later):** multi-monitor switch, clipboard, history screen with CSV export, brand/model details (not in RustDesk's peer info), tile wallpapers. (Chat and restart were done in R3.)
+- **R2 still open (later):** multi-monitor switch and clipboard. (Chat and restart were done in R3; history, CSV export, brand/model and tile wallpapers in R4.)
 - Unit tests: 17 after R3 (`cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
 - Copies: client `D:\Tools\rc-client\`, admin `D:\Tools\rc-admin2\` (the old Sciter admin-test copy in `D:\Tools\rc-admin\` is no longer needed).
 
@@ -250,7 +275,7 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - ✅ **Admin saves them:** `record_peer` (session and file transfer windows) updates the device and writes the wallpaper to `%APPDATA%\RustControll Admin\config\wallpapers\<id>.jpg`.
 - ✅ **Device tiles** show the customer's wallpaper once one has arrived (tint + letter until then). A **Details** button sits on the picture; double-click still connects.
 - ✅ **Details page:** wallpaper, name, online pill, device info (Windows, brand, model, computer name, user, client version, last updated), session history with Edit note, and the month summary. Buttons: Connect, Transfer files, Export CSV, Remove (with confirm; also deletes the wallpaper file).
-- ✅ **CSV export:** customer (or All customers) and period (This month / Last month / This year / All time). Shows "N sessions on M devices · X" before saving. Saves to Downloads as `sessions-<customer>-<from>-to-<to>.csv` (UTF-8 BOM, CRLF, opens cleanly in Excel). "Show in folder" opens Explorer on the file.
+- ✅ **CSV export:** customer (or All customers) and period (This month / Last month / This year / All time). Shows "N sessions on M devices · X" before saving. Saves to Downloads as `sessions-<customer>-<from>-to-<to>.csv` (UTF-8 BOM, CRLF, opens cleanly in Excel). "Open the folder" opens Explorer on the file.
 - ✅ **Tests:** 22 unit tests pass (`cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
 - ✅ **Live test on one PC passed:**
   - After one connect, the device showed "Windows 11 Pro 25H2", Dell, Latitude 5540 and the real wallpaper (5 KB JPEG).
@@ -258,14 +283,15 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - Edit note saved to `devices.json` and showed in the list.
   - Export wrote `sessions-Test-Customer-2026-12-01-to-2026-12-31.csv` with the right rows and the note. The test file was deleted afterwards.
 - ⚠️ **Live-test gotcha:** start the **admin first, then the client**. Both copies have the same ID on one PC, and whichever starts last answers the call. If the admin starts last, it answers itself and the session times out (os error 10053).
-- Not tested live: "Open the folder" (it opens Explorer on the user's screen).
+- Not tested live: "Open the folder" (it opens Explorer on the user's screen) and Remove device.
+- **Known limits:** the wallpaper cannot be read when the client runs as SYSTEM (service mode, not built yet). Running sessions show "Running" and are left out of the export until they end.
 
 ### R5 progress (1 Dec 2026)
 
-- ✅ **Own version number:** `crate::rustcontroll::VERSION` = "0.5.0". Both apps show it, and the update check compares against it. RustDesk's own `crate::VERSION` (1.5.3) is untouched.
+- ✅ **Own version number:** `crate::rustcontroll::VERSION` = "0.5.0" at first, now "0.5.1". Both apps show it, and the update check compares against it. RustDesk's own `crate::VERSION` (1.5.3) is untouched.
 - ✅ **Admin About box:** opened from "· About" in the status bar. Shows the version, the update status with Check for updates / Update now, the AGPL credits with the source link, and the Slint notice. A "· Version X is ready" link appears in the status bar when a newer release exists.
 - ✅ **Client help:** a "How does this work?" link opens a 5-step help panel. When a newer release exists, an update card appears above it with an Update button.
-- ✅ **Website** (`website/`): `index.html` (download page linking to the latest GitHub release), `help.html` (the customer guide), and `help.pdf` (the same page printed to one A4 page by headless Edge; the command is in `website/README.md`). Uses the same placeholders as the apps: `[YOUR COMPANY]`, `[PHONE]`, `[EMAIL]`, `[WEBSITE]`.
+- ✅ **Website** (`website/`): `index.html` (download page linking to the latest GitHub release), `help.html` (the customer guide), and `help.pdf` (the same page printed to one A4 page by headless Edge; the command is in `website/README.md`). The placeholders were filled in later (see Branding).
 - ✅ **Update check** (`src/rustcontroll/update.rs`, UI glue `src/slint_ui/updates.rs`):
   - Reads `api.github.com/repos/vincentrathbone-web/RustControll/releases/latest`.
   - Needs `update.json` plus `update.json.sig` (Ed25519) in the release, checked against `UPDATE_PUB_KEY`. A newer version shows the offer; nothing installs without a click.
@@ -273,20 +299,21 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - Upstream RustDesk's updater is left alone. It is tied to RustDesk's server and is off for custom clients.
 - ✅ **Signing tool** `tools/release-sign` (standalone crate, ed25519-dalek). The key was made on 1 Dec 2026: **secret at `D:\Tools\rc-signing\update-key.secret` (outside the repo — the user should back it up; losing it means old apps can't verify new releases)**. The public key is in `update.rs`.
 - ✅ 24 unit tests pass (including the version compare and signature checks). Both builds are clean.
-- ✅ **Live:** the admin About box reached GitHub and said "You have the latest version." (no releases yet). The client Help panel opens and reads correctly.
+- ✅ **Live:** the admin About box reached GitHub and said "You have the latest version." (there were no releases at that point). The client Help panel opens and reads correctly.
 - ✅ **Full update round trip passed** (user approved a public test release):
   - Published https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.5.1 (marked "test, not for customers").
   - The 0.5.0 copies in `D:\Tools\rc-update-test\{admin,client}` found it within 15 s. The admin showed "· Version 0.5.1 is ready"; the client showed the update card.
   - Update now: the old process exited, the exe was swapped (SHA-256 matched the release), and the new process started by itself. The admin About box then said "RustControll Admin 0.5.1 · You have the latest version."
   - The client swap and restart also passed, and its update card was gone afterwards.
   - Build files for the release are in `D:\Tools\rc-release-0.5.1\`.
+  - ⚠️ v0.5.1 was built before the branding and logo below, and GitHub shows it as "Latest". Replace it with a branded release (new version number) before customers download.
 
 ### Branding (1 Dec 2026)
 
 - ✅ The user gave the details for the apps and website: **Controll IT Services (Pty) Ltd.**, phone +27 68 685 2742, email vincent@controll.co.za, website https://controll.co.za. Short name "Controll IT Services" in the screens; the full legal name in the website footer.
-- ✅ Logo: `res/brand/logo.png` (copied from the user's branding folder `Asset 3@0.5x.png`, a purple circle). It's on the client Home screen (56 px, embedded at build time via `@image-url`) and in `website/logo.png`.
-- ✅ Program and tray icons: `res/icon.ico`, `res/tray-icon.ico` and `res/*.png` are rebuilt from the logo by `tools/make-icons.ps1`. Run it again if the logo changes.
-- ✅ The exe icon was missing in Slint builds: upstream only embeds it with the old `inline` feature. `build.rs` now has `build_rustcontroll_resources()` (Slint release builds only), which adds the icon, RustDesk's usual DPI manifest, and our file details: ProductName "RustControll" / "RustControll Admin", Company "Controll IT Services (Pty) Ltd.", and a copyright line that credits RustDesk. Checked: both exes show the Controll icon and these details.
+- ✅ Company logo: `res/brand/logo.png` (copied from the user's branding folder `Asset 3@0.5x.png`, a purple circle), also `website/logo.png`. It was first used on the client Home screen and for the icons; the RustControll shield (below) replaced it in both places.
+- ✅ Program and tray icons: `res/icon.ico`, `res/tray-icon.ico` and `res/*.png` are rebuilt by `tools/make-icons.ps1` (now from `res/brand/app-icon.png`). Run it again if the logo changes.
+- ✅ The exe icon was missing in Slint builds: upstream only embeds it with the old `inline` feature. `build.rs` now has `build_rustcontroll_resources()` (Slint release builds only), which adds the icon, RustDesk's usual DPI manifest, and our file details: ProductName "RustControll" / "RustControll Admin", Company "Controll IT Services (Pty) Ltd.", and a copyright line that credits RustDesk. Checked: both exes show the icon (now the shield) and these details.
 - ✅ The Slint defaults in `ui-slint/*.slint` now hold the real details instead of `[YOUR COMPANY]` etc.
 - ✅ `website/help.html`, `website/index.html` and `help.pdf` are filled in and remade.
 - ✅ **RustControll app logo (user's pick, 1 Dec 2026):** "icon 3", a solid purple shield with a white PC screen holding an app window and a yellow mouse pointer below it. It was drawn from scratch after the user shared a reference line icon. Earlier rounds (mouse + lightning tiles, rusted shield) were not chosen; their drafts are in `res/brand/concepts/`.
@@ -296,33 +323,33 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - The Controll company logo (`res/brand/logo.png`) is no longer shown in the apps. It stays in the repo as the company asset.
 - ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
 
+### Docs audit (1 Dec 2026)
+
+- ✅ `README.md` rewritten around the real app: features tested live, built but not tested, not built; build, test, release; where things are. The prototype moved to its own section. Local README = GitHub's README (same file).
+- ✅ This handover: new "Current state" and "Plan" sections; stale lines corrected (icons, vcpkg, Sciter fallback, chat, R2 open items, "Open the folder", VERSION, website placeholders, logo, machine facts, old prototype plan removed).
+- ✅ New `CLAUDE.md`: points to this file and `AGENTS.md` (upstream, left unchanged) and lists our own rules.
+- ✅ `tools/live-test/README.md` now describes the real admin app and the admin-first start order.
+- ✅ Roadmap corrected and republished (version 18): icons ticked, exe name split out; Restart split from Reconnect (not live-tested); monitors, copy and paste, and a first branded release added as open tasks.
+- ℹ️ GitHub's repo description and homepage are still upstream RustDesk's (a GitHub setting, not a file).
+- ✅ Server setup details (IP address, hosting panel, firewall) were removed from this file and from its git history (2 Dec 2026).
+
 **How to make a release (manual, Actions are off)**
 1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`--features slint`) and copy its `target\release\rustdesk.exe` somewhere. Then build the admin (`--features admin`).
 2. `tools\release-sign\target\release\release-sign.exe sign D:\Tools\rc-signing\update-key.secret <version> <client.exe> <admin.exe> <out-dir> "<notes>"`
 3. Create a GitHub release tagged `v<version>` and upload all four files from `<out-dir>` (two exes, `update.json`, `update.json.sig`).
-- **Known limits:** the wallpaper cannot be read when the client runs as SYSTEM (MSI service, R5). Running sessions show "Running" and are left out of the export until they end.
-
-- ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
 **Machine facts (30 Nov 2026)**
+- ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 - Installed: Rust 1.100, rustup 1.29, VS Build Tools 2022, LLVM 15.0.6, vcpkg. gh is signed in as `vincentrathbone-web`.
 - 38 GB free on D: before the vcpkg build.
 - RustDesk reference clone: `D:\VS Code\rustdesk-upstream`.
-- **Known prototype limits** (fine for now, fix in the Rust build):
-  - Dialogs close on Escape and focus their first field, but don't trap Tab focus inside.
-  - Fonts load from Google Fonts, so tests need internet. If they run offline, the screenshot baselines may differ.
-  - The CSV download uses the browser's download; the Rust build will use a Save dialog.
-  - Screenshot baselines are Windows-only (`-win32.png`).
+- No Python, ImageMagick or poppler. Headless Edge renders PDF/PNG. The root `.gitignore` ignores `*png`/`*svg`, so new images need `git add -f`.
 
-**Outstanding (prototype plan)**
-1. Setup and tooling
-2. Shared Cupertino look (tokens, buttons, switches, title bar)
-3. Fake engine (same event names as RustDesk's `InvokeUiSession` / `InvokeUiCM`)
-4. Saved data (customers, devices, sessions) and CSV export
-5. Admin screens (7) with click-through tests
-6. Client screens (3) with two-window tests
-7. Final pass: accessibility, screenshot baselines, README
+**Known prototype limits** (prototype only; the Rust app saves CSV to Downloads):
+- Dialogs close on Escape and focus their first field, but don't trap Tab focus inside.
+- Fonts load from Google Fonts, so tests need internet. If they run offline, the screenshot baselines may differ.
+- Screenshot baselines are Windows-only (`-win32.png`).
 
-**Issues**
+**Prototype issues**
 - **Fixed: browserslist error.** `D:\VS Code\package.json` (a parent folder) has a WordPress browserslist config, which broke Vite's Babel step. Fixed by adding our own `browserslist` field to `package.json`. Keep that field.
 - **esbuild install script.** npm 11 warns that esbuild's install script is not approved. Builds work anyway, because the platform binary comes from an optional package.

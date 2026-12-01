@@ -1,79 +1,122 @@
 # RustControll
 
-A white-label, opt-in remote support tool: your own replacement for TeamViewer and AnyDesk.
+A white-label, opt-in remote support tool by **Controll IT Services**: our own replacement for TeamViewer and AnyDesk.
 
-This repo holds two things:
+It is a fork of [RustDesk](https://github.com/rustdesk/rustdesk) (AGPL v3) with new screens made in [Slint](https://slint.dev) (Cupertino style). **Windows only.** It talks only to our own ID/relay server. RustDesk's own readme is kept as [README-RUSTDESK.md](README-RUSTDESK.md).
 
-- **`prototype/`**: the finished **TypeScript prototype**. Every screen and flow runs in a browser against a **fake engine**, so it can all be tested automatically.
-- **The repo root** (work in progress): the real app, a fork of RustDesk's Rust engine with Slint screens (Windows only). RustDesk's own readme is kept as `README-RUSTDESK.md`.
+There are two apps, built from this one repo:
 
-All commands and paths below are for the prototype, so run them from the `prototype/` folder.
+| App | Who uses it | Build |
+| --- | --- | --- |
+| **RustControll** (client) | The customer. Receive only: it can never connect out. | `--features slint` |
+| **RustControll Admin** | You, the support person. | `--features admin` |
 
-- Design canvas: https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf
-- Roadmap (targets and % complete): https://claude.ai/artifact/3xtGhfDc6Z5qmuYfVP44Uq. The source is `docs/roadmap.html`.
+- Roadmap (targets and % done): https://claude.ai/artifact/3xtGhfDc6Z5qmuYfVP44Uq (source: [docs/roadmap.html](docs/roadmap.html))
 - Handover log between sessions and agents: [handover.md](handover.md)
+- Releases: https://github.com/vincentrathbone-web/RustControll/releases
+- Screens: [docs/screens/](docs/screens/)
 
-## Run it
+> **Status:** test builds only. Not yet given to customers. Everything below marked ✅ was tested live, but on **one PC** (admin and client side by side). A test between two real PCs is still to do.
+
+## Features
+
+### Client app (the customer's side)
+
+- ✅ Home screen: RustControll logo, Controll IT Services contact details, the 9-digit ID with Copy, and a **check code** the customer can read out (it unlocks nothing).
+- ✅ Every connection asks for **Accept**. Passwords never let anyone in (`approve-mode = click`).
+- ✅ Accept window with switches for mouse and keyboard, files, and copy and paste.
+- ✅ Connected window: timer, what is allowed, chat with a Send button, Disconnect.
+- ✅ Receive only: connect, file transfer and other outgoing modes are refused.
+- ✅ Sends its Windows version, brand, model and a small copy of the wallpaper to the admin app on each connect.
+- ✅ "How does this work?" help panel (5 steps) and a Credits panel (RustDesk AGPL notice, source link, Slint notice).
+- ✅ Update card when a newer signed release exists. Nothing installs without a click.
+
+### Admin app (your side)
+
+- ✅ Devices window: tiles grouped by customer, showing the customer's wallpaper and live online dots (refreshed every 30 s).
+- ✅ Add device (by ID) and New customer, with clear error messages. Saved on this PC only.
+- ✅ Double-click a tile to connect. The session window shows the live remote screen.
+- ✅ Session toolbar: Chat (with unread count), Files, Reconnect, Restart (asks first), Ctrl+Alt+Del, Disconnect.
+- ✅ **Sessions always start with the customer's sound off.**
+- ✅ Two-pane file transfer: this PC and the customer's PC, send and get files or folders, new folder, progress, cancel, and "Replace this file?" with "Do this for all".
+- ✅ Device details page: wallpaper, Windows version, brand, model, computer name, user, client version, session history with notes, month summary.
+- ✅ CSV export for invoicing: by customer and period (this month, last month, this year, all time). Opens cleanly in Excel.
+- ✅ About box with version, update check, credits and source link.
+
+### Both apps
+
+- ✅ Built-in server address and key (our own hbbs/hbbr). Users can't change them.
+- ✅ Own version number, and an update check from GitHub Releases. Releases are signed with our own Ed25519 key; the update is checked (signature and SHA-256) before it installs.
+- ✅ RustControll purple shield icon, and Controll IT Services file details in the exe.
+
+### Built, but not tested live yet
+
+- ❌ Mouse and keyboard control, wheel direction and Ctrl+letter shortcuts (testing on one PC would type into this PC itself).
+- ❌ Restart the customer's PC (would restart this PC).
+- ❌ "Open the folder" after a CSV export, and Remove device.
+
+### Not built yet
+
+- ❌ Installer (MSI) and a portable quick-support exe. The exe is still named `rustdesk.exe`.
+- ❌ Running as a Windows service (and the wallpaper when running as SYSTEM).
+- ❌ Delete, rename and multi-select in file transfer. Multi-monitor switching. Clipboard work.
+- ❌ Public website host and a pilot with real customers.
+- Later (version 2): unattended access (only if the customer turns it on) and a "Request help" button.
+
+## Build
+
+Needs Rust (MSVC toolchain), Visual Studio Build Tools 2022, LLVM 15 and vcpkg with RustDesk's libraries (`x64-windows-static`). See [handover.md](handover.md) for the exact setup.
+
+```powershell
+$env:VCPKG_ROOT = 'D:\Tools\vcpkg'
+$env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
+cargo build --release --features slint    # client
+cargo build --release --features admin    # admin
+```
+
+Both write `target\release\rustdesk.exe`, so copy the first one away before building the second. A build takes 15 to 30 minutes.
+
+## Test
+
+```powershell
+cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui
+```
+
+- Unit tests: the device store, CSV, version compare, release signatures and key mapping.
+- Screen pictures: `tools/slint-snapshot` renders every screen to `docs/screens/` (`cargo run --release -- ../../docs/screens`).
+- Live test on one PC: see [tools/live-test/README.md](tools/live-test/README.md).
+
+## Where things are
+
+```
+src/rustcontroll.rs          branding, built-in server, version, receive-only lock
+src/rustcontroll/            device_info.rs (Windows/brand/model/wallpaper), update.rs (update check)
+src/slint_ui.rs              picks the window for each mode
+src/slint_ui/                admin.rs (Devices, details, export), session.rs, files.rs, cm.rs (Accept), updates.rs
+src/admin_store.rs           customers, devices, session log, CSV (saved under %APPDATA%\RustControll Admin)
+ui-slint/                    the Slint screens and theme
+res/brand/                   logos; tools/make-icons.ps1 makes the exe and tray icons
+tools/release-sign/          signs a release (update.json + .sig)
+tools/live-test/             one-PC live test helpers
+website/                     download page, help guide and help.pdf
+prototype/                   the earlier TypeScript prototype (fake engine, browser tests)
+```
+
+## Making a release
+
+Steps are in [handover.md](handover.md) ("How to make a release"). In short: bump `VERSION` in `src/rustcontroll.rs`, build both apps, sign them with `tools/release-sign`, and upload the two exes plus `update.json` and `update.json.sig` to a GitHub release tagged `v<version>`.
+
+## The prototype
+
+`prototype/` holds the first version: every screen in TypeScript against a fake engine, so it could all be tested in a browser. It is finished and kept for reference.
 
 ```powershell
 cd prototype
 npm install
-npx playwright install chromium
-npm run dev
+npm run dev       # admin: http://localhost:5180/  client: http://localhost:5180/client.html
+npm run verify    # type check, unit tests, browser tests
 ```
 
-- **Admin app (you):** http://localhost:5180/
-- **Client app (your customer):** http://localhost:5180/client.html. Open it in a second tab, add its ID in the admin app, then double-click the new tile to connect.
+## Licence
 
-Useful address options:
-
-| Option | What it does |
-| --- | --- |
-| `?reset=1` | Admin: load the example customers, devices and history again |
-| `?fast=1` | Everything happens instantly (used by tests) |
-| `client.html?id=555123456` | Client: use a fixed 9-digit ID |
-| `client.html?host=SHOP-PC` | Client: set the computer name |
-
-The 9 example devices are simulated customers. The 5 online ones accept by themselves and reply once in chat.
-
-## Test it
-
-```powershell
-npm run verify
-```
-
-This runs, in order:
-
-1. `npm run typecheck`: TypeScript strict check.
-2. `npm run test`: unit tests (Vitest) for the fake engine, saved data and CSV export.
-3. `npm run e2e`: browser tests (Playwright, hidden Chromium). It starts the dev server by itself.
-   - `e2e/admin.spec.ts`: every admin screen, clicked through.
-   - `e2e/two-window.spec.ts`: admin and client apps side by side, talking to each other.
-   - `e2e/a11y.spec.ts`: axe accessibility checks on every screen, plus keyboard-only walk-throughs.
-   - `e2e/visual.spec.ts`: screenshot baselines. After a deliberate design change, update them with `npx playwright test e2e/visual.spec.ts --update-snapshots`.
-   - `e2e/look.spec.ts`: saves screenshots of every screen to `test-results/look/` (run with `$env:LOOK="1"; npx playwright test e2e/look.spec.ts`).
-
-## How it fits together
-
-```
-src/engine/   fake engine (stands in for RustDesk's Rust engine)
-  types.ts      events named like RustDesk's InvokeUiSession / InvokeUiCM
-  network.ts    pretend ID server + relay (BroadcastChannel between tabs)
-  admin.ts      your side: AdminEngine, Session
-  peer.ts       customer side: PeerEngine
-  seed.ts       example devices and files
-src/data/     saved on this PC only: customers, devices, session log, CSV export
-src/admin/    admin app screens
-src/client/   client app screens
-src/shared/   theme tokens (Cupertino), shared controls, branding placeholders
-```
-
-**Moving to Rust:**
-
-- The event names in `src/engine/types.ts` match RustDesk's UI callbacks, so each Slint screen hooks into the same events.
-- `src/shared/theme.css` tokens become the Slint theme.
-- `src/data/` becomes a small Rust module that stores the data in a file under `%APPDATA%`.
-
-## Branding
-
-Placeholders such as `[YOUR COMPANY]` live in `src/shared/brand.ts`.
+AGPL v3, like RustDesk. The screens use Slint under the GNU GPL v3. Based on RustDesk © Purslane Ltd and contributors.
