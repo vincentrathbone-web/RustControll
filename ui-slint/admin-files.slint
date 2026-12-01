@@ -1,0 +1,335 @@
+// RustControll admin app: two-pane file transfer window (R3).
+// Its own process (`rustdesk.exe --file-transfer <id>`), opened from the session toolbar.
+// Left: this PC. Right: the customer's PC. Select a file or folder, then Send / Get.
+
+import { LineEdit, ListView, ProgressIndicator, CheckBox } from "std-widgets.slint";
+import { Theme, Card, BigButton } from "theme.slint";
+
+export struct FileRow {
+    name: string,
+    is-dir: bool,
+    size-text: string,
+    time-text: string,
+}
+
+export struct JobRow {
+    id: int,
+    name: string,
+    direction: string,   // "To customer" / "To this PC"
+    progress: float,     // 0..1
+    status: string,      // "Waiting", "42%", "Done", "Failed: …", "Cancelled"
+    finished: bool,
+}
+
+component SmallButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 28px;
+    width: t.preferred-width + 20px;
+    border-radius: 7px;
+    background: !enabled ? #f0f0f2 : ta.pressed ? #d8d8dc : (ta.has-hover ? #e8e8ed : #f0f0f2);
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { if (enabled) { clicked(); } }
+    t := Text { text: root.text; font-size: 13px; color: enabled ? Theme.text : Theme.muted; }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+component Pane inherits Card {
+    in property <string> title;
+    in property <[FileRow]> rows: [];
+    in-out property <string> path;
+    in-out property <int> selected: -1;
+    in property <string> note: "";
+    callback go(string);
+    callback up();
+    callback refresh();
+    callback open(int);
+    callback new-folder();
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+            Rectangle { }
+            SmallButton { text: "New folder"; clicked => { root.new-folder(); } }
+            SmallButton { text: "Refresh"; clicked => { root.refresh(); } }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            SmallButton { text: "Up"; clicked => { root.up(); } }
+            path-edit := LineEdit {
+                text <=> root.path;
+                accessible-label: root.title + " folder";
+                accepted(t) => { root.go(t); }
+            }
+            SmallButton { text: "Go"; clicked => { root.go(root.path); } }
+        }
+        // Column headers
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            Text { text: "Name"; font-size: 11px; color: Theme.muted; horizontal-stretch: 1; }
+            Text { text: "Size"; font-size: 11px; color: Theme.muted; width: 80px; horizontal-alignment: right; }
+            Text { text: "Modified"; font-size: 11px; color: Theme.muted; width: 130px; horizontal-alignment: right; }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #e5e5ea;
+            if root.rows.length == 0: Text {
+                text: root.note != "" ? root.note : "This folder is empty.";
+                font-size: 13px; color: Theme.muted;
+                horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap;
+            }
+            ListView {
+                for r[i] in root.rows: Rectangle {
+                    height: 28px;
+                    background: i == root.selected ? #dbe9fb : (row-ta.has-hover ? #f5f5f7 : transparent);
+                    accessible-role: list-item;
+                    accessible-label: r.name;
+                    accessible-action-default => { root.selected = i; root.open(i); }
+                    row-ta := TouchArea {
+                        clicked => { root.selected = i; }
+                        double-clicked => { root.selected = i; root.open(i); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 14px; height: 11px; border-radius: 2px;
+                                background: r.is-dir ? #5aa0f0 : #c7c7cc;
+                            }
+                        }
+                        Text { text: r.name; font-size: 13px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        Text { text: r.size-text; font-size: 12px; color: Theme.muted; vertical-alignment: center; width: 80px; horizontal-alignment: right; }
+                        Text { text: r.time-text; font-size: 12px; color: Theme.muted; vertical-alignment: center; width: 130px; horizontal-alignment: right; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AdminFiles inherits Window {
+    in property <string> company: "[YOUR COMPANY]";
+    in property <string> peer-name: "";
+    in property <string> peer-id-text: "";
+
+    in property <[FileRow]> local-rows: [];
+    in-out property <string> local-path: "";
+    in-out property <int> local-selected: -1;
+    in property <[FileRow]> remote-rows: [];
+    in-out property <string> remote-path: "";
+    in-out property <int> remote-selected: -1;
+    in property <string> remote-note: "";
+    in property <[JobRow]> jobs: [];
+
+    // Message panel (connecting / waiting / errors); hidden when status-title is "".
+    in property <string> status-title: "Connecting…";
+    in property <string> status-text: "";
+    in property <bool> show-retry: false;
+
+    // "Replace this file?" question from the engine.
+    in-out property <bool> show-replace: false;
+    in property <string> replace-name: "";
+    in property <bool> replace-identical: false;
+    in-out property <bool> replace-all: false;
+
+    // New folder dialog: side 0 = this PC, 1 = customer.
+    in-out property <bool> show-new-folder: false;
+    in-out property <int> new-folder-side: 0;
+    in-out property <string> new-folder-name: "";
+
+    callback local-go(string);
+    callback local-up();
+    callback local-refresh();
+    callback local-open(int);
+    callback remote-go(string);
+    callback remote-up();
+    callback remote-refresh();
+    callback remote-open(int);
+    callback send();         // local selected -> customer's folder
+    callback get();          // customer's selected -> this PC's folder
+    callback cancel-job(int);
+    callback replace-answer(bool, bool);   // replace?, for all?
+    callback create-folder(int, string);
+    callback close-window();
+    callback retry();
+
+    title: "Files · " + (peer-name != "" ? peer-name : peer-id-text) + " · " + company + " Support";
+    preferred-width: 1200px;
+    preferred-height: 760px;
+    min-width: 820px;
+    min-height: 520px;
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: "Files"; font-size: 22px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+            Text { text: (root.peer-name != "" ? root.peer-name + " · " : "") + "ID " + root.peer-id-text; font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+            Rectangle { }
+            BigButton { width: 110px; text: "Close"; clicked => { root.close-window(); } }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+            Pane {
+                horizontal-stretch: 1;
+                title: "This PC";
+                rows: root.local-rows;
+                path <=> root.local-path;
+                selected <=> root.local-selected;
+                go(p) => { root.local-go(p); }
+                up => { root.local-up(); }
+                refresh => { root.local-refresh(); }
+                open(i) => { root.local-open(i); }
+                new-folder => { root.new-folder-side = 0; root.new-folder-name = ""; root.show-new-folder = true; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                BigButton { width: 110px; text: "Send  >"; primary: true; clicked => { root.send(); } }
+                BigButton { width: 110px; text: "<  Get"; primary: true; clicked => { root.get(); } }
+            }
+            Pane {
+                horizontal-stretch: 1;
+                title: root.peer-name != "" ? root.peer-name : "Customer's PC";
+                rows: root.remote-rows;
+                path <=> root.remote-path;
+                selected <=> root.remote-selected;
+                note: root.remote-note;
+                go(p) => { root.remote-go(p); }
+                up => { root.remote-up(); }
+                refresh => { root.remote-refresh(); }
+                open(i) => { root.remote-open(i); }
+                new-folder => { root.new-folder-side = 1; root.new-folder-name = ""; root.show-new-folder = true; }
+            }
+        }
+
+        // ---------- Transfers ----------
+        Card {
+            height: 170px;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Text { text: "Transfers"; font-size: 14px; font-weight: 600; color: Theme.text; }
+                if root.jobs.length == 0: Text {
+                    text: "Select a file or folder, then press Send or Get.";
+                    font-size: 13px; color: Theme.muted; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center;
+                }
+                if root.jobs.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for j in root.jobs: HorizontalLayout {
+                        height: 30px;
+                        spacing: 10px;
+                        padding-right: 8px;
+                        Text { text: j.name; font-size: 13px; color: Theme.text; vertical-alignment: center; width: 260px; overflow: elide; }
+                        Text { text: j.direction; font-size: 12px; color: Theme.muted; vertical-alignment: center; width: 90px; }
+                        VerticalLayout { alignment: center; horizontal-stretch: 1; ProgressIndicator { progress: j.progress; } }
+                        Text { text: j.status; font-size: 12px; color: Theme.muted; vertical-alignment: center; width: 170px; overflow: elide; }
+                        VerticalLayout {
+                            alignment: center;
+                            SmallButton { text: "Cancel"; enabled: !j.finished; clicked => { root.cancel-job(j.id); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Replace file? ----------
+    if root.show-replace: Rectangle {
+        background: #00000066;
+        TouchArea { }
+        Rectangle {
+            width: 440px;
+            height: rl.preferred-height;
+            border-radius: 14px;
+            background: Theme.card;
+            rl := VerticalLayout {
+                padding: 24px;
+                spacing: 10px;
+                Text { text: "Replace this file?"; font-size: 18px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+                Text { text: root.replace-name; font-size: 13px; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; }
+                Text {
+                    text: root.replace-identical ? "The file there is the same as this one." : "A file with this name is already there.";
+                    font-size: 13px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap;
+                }
+                HorizontalLayout { alignment: center; CheckBox { text: "Do this for all files in this transfer"; checked <=> root.replace-all; } }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: center;
+                    BigButton { width: 120px; text: "Replace"; primary: true; clicked => { root.show-replace = false; root.replace-answer(true, root.replace-all); } }
+                    BigButton { width: 120px; text: "Skip"; clicked => { root.show-replace = false; root.replace-answer(false, root.replace-all); } }
+                }
+            }
+        }
+    }
+
+    // ---------- New folder ----------
+    if root.show-new-folder: Rectangle {
+        background: #00000066;
+        TouchArea { }
+        Rectangle {
+            width: 400px;
+            height: nf.preferred-height;
+            border-radius: 14px;
+            background: Theme.card;
+            nf := VerticalLayout {
+                padding: 24px;
+                spacing: 10px;
+                Text { text: root.new-folder-side == 0 ? "New folder on this PC" : "New folder on the customer's PC"; font-size: 17px; font-weight: 700; color: Theme.text; }
+                LineEdit {
+                    text <=> root.new-folder-name;
+                    placeholder-text: "Folder name";
+                    accessible-label: "Folder name";
+                    accepted(t) => { if (t != "") { root.show-new-folder = false; root.create-folder(root.new-folder-side, t); } }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    BigButton { width: 110px; text: "Cancel"; clicked => { root.show-new-folder = false; } }
+                    BigButton { width: 110px; text: "Create"; primary: true; clicked => { if (root.new-folder-name != "") { root.show-new-folder = false; root.create-folder(root.new-folder-side, root.new-folder-name); } } }
+                }
+            }
+        }
+    }
+
+    // ---------- Message panel ----------
+    if root.status-title != "": Rectangle {
+        background: #00000066;
+        TouchArea { }
+        Rectangle {
+            width: 440px;
+            height: mp.preferred-height;
+            border-radius: 14px;
+            background: Theme.card;
+            mp := VerticalLayout {
+                padding: 26px;
+                spacing: 10px;
+                Text { text: root.status-title; font-size: 18px; font-weight: 700; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; }
+                if root.status-text != "": Text { text: root.status-text; font-size: 14px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: center;
+                    padding-top: 6px;
+                    if root.show-retry: BigButton { width: 120px; text: "Try again"; primary: true; clicked => { root.retry(); } }
+                    BigButton { width: 120px; text: root.show-retry ? "Close" : "Cancel"; clicked => { root.close-window(); } }
+                }
+            }
+        }
+    }
+}

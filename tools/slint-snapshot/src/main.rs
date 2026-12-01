@@ -194,4 +194,53 @@ fn main() {
     sess.set_status_title("Waiting for the customer".into());
     sess.set_status_text("Ask them to press Accept on their screen.".into());
     save_sized(&win, &out.join("slint-admin-session-waiting.png"), 1280, 800);
+
+    sess.set_status_title("".into());
+    sess.set_show_chat(true);
+    sess.set_messages(ModelRc::new(VecModel::from(vec![
+        ChatMsg { mine: true, text: "Hi, I'm connecting now to fix Outlook.".into() },
+        ChatMsg { mine: false, text: "Thanks! It keeps asking for my password.".into() },
+    ])));
+    save_sized(&win, &out.join("slint-admin-session-chat.png"), 1280, 800);
+    sess.set_show_chat(false);
+    sess.set_show_restart(true);
+    save_sized(&win, &out.join("slint-admin-session-restart.png"), 1280, 800);
+    sess.hide().unwrap();
+    drop(sess);
+
+    // ---------- Admin: file transfer ----------
+    let row = |name: &str, dir: bool, size: &str, time: &str| FileRow {
+        name: name.into(),
+        is_dir: dir,
+        size_text: size.into(),
+        time_text: time.into(),
+    };
+    let files = AdminFiles::new().unwrap();
+    files.set_peer_name("RECEPTION-PC".into());
+    files.set_peer_id_text("184 302 557".into());
+    files.set_status_title("".into());
+    files.set_local_path("C:\\Users\\Vincent\\Downloads".into());
+    files.set_local_rows(ModelRc::new(VecModel::from(vec![
+        row("Drivers", true, "", "2026-11-28 09:12"),
+        row("Tools", true, "", "2026-11-30 16:40"),
+        row("OutlookFix.reg", false, "2.1 KB", "2026-12-01 08:03"),
+        row("printer-setup.exe", false, "48 MB", "2026-11-29 11:25"),
+    ])));
+    files.set_local_selected(2);
+    files.set_remote_path("C:\\Users\\Reception".into());
+    files.set_remote_rows(ModelRc::new(VecModel::from(vec![
+        row("Desktop", true, "", "2026-12-01 07:55"),
+        row("Documents", true, "", "2026-11-30 17:02"),
+        row("Downloads", true, "", "2026-11-27 10:44"),
+        row("scan-0042.pdf", false, "1.3 MB", "2026-12-01 07:58"),
+    ])));
+    files.set_jobs(ModelRc::new(VecModel::from(vec![
+        JobRow { id: 2, name: "printer-setup.exe".into(), direction: "To customer".into(), progress: 0.42, status: "42%".into(), finished: false },
+        JobRow { id: 1, name: "scan-0042.pdf".into(), direction: "To this PC".into(), progress: 1.0, status: "Done".into(), finished: true },
+    ])));
+    files.show().unwrap();
+    save_sized(&win, &out.join("slint-admin-files.png"), 1200, 760);
+    files.set_replace_name("C:\\Users\\Reception\\Desktop\\OutlookFix.reg".into());
+    files.set_show_replace(true);
+    save_sized(&win, &out.join("slint-admin-files-replace.png"), 1200, 760);
 }

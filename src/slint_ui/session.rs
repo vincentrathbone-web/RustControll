@@ -1,7 +1,7 @@
 //! Admin app: the remote session window (`--connect <id>`), one process per session.
 //! Shows the customer's screen and sends our mouse and keyboard to it.
 
-use super::{format_id, AdminSession};
+use super::{format_id, AdminSession, ChatMsg};
 use crate::{
     admin_store::{now, DeviceInfo, Store},
     client::*,
@@ -9,7 +9,7 @@ use crate::{
 };
 use base::message_proto::*;
 use hbb_common::{log, rendezvous_proto::ConnType};
-use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer};
+use slint::{ComponentHandle, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
     Arc, Mutex, RwLock,
@@ -48,6 +48,13 @@ pub fn key_name(text: &str, ctrl: bool) -> Option<String> {
         c => return Some(c.to_string()),
     };
     Some(named.to_owned())
+}
+
+fn push_chat(w: &AdminSession, mine: bool, text: String) {
+    let model = w.get_messages();
+    if let Some(m) = model.as_any().downcast_ref::<VecModel<ChatMsg>>() {
+        m.push(ChatMsg { mine, text: text.into() });
+    }
 }
 
 /// Frame bytes are RGBA rows that may be padded; copy them into a tight Slint buffer.
@@ -189,7 +196,14 @@ impl InvokeUiSession for SlintSessionHandler {
     fn job_error(&self, _id: i32, _err: String, _file_num: i32) {}
     fn job_done(&self, _id: i32, _file_num: i32) {}
     fn clear_all_jobs(&self) {}
-    fn new_message(&self, _msg: String) {}
+    fn new_message(&self, msg: String) {
+        self.ui(move |w| {
+            push_chat(&w, false, msg);
+            if !w.get_show_chat() {
+                w.set_unread(w.get_unread() + 1);
+            }
+        });
+    }
     fn update_transfer_list(&self) {}
     fn load_last_job(&self, _cnt: i32, _job_json: &str, _auto_start: bool) {}
     fn update_folder_files(
@@ -228,6 +242,10 @@ impl InvokeUiSession for SlintSessionHandler {
         let (w, h) = (rgba.w as i32, rgba.h as i32);
         self.ui(move |win| {
             win.set_frame(slint::Image::from_rgba8(buf));
+            // After Reconnect the engine may not send peer info again; a frame means we are back.
+            if win.get_status_title() == "Connecting…" {
+                win.set_status_title("".into());
+            }
             if win.get_remote_w() != w || win.get_remote_h() != h {
                 win.set_remote_w(w);
                 win.set_remote_h(h);
@@ -283,6 +301,8 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
     let window = AdminSession::new()?;
     window.set_peer_id_text(format_id(&id).into());
 
+    window.set_messages(ModelRc::new(VecModel::<ChatMsg>::default()));
+
     let handler = SlintSessionHandler::default();
     handler.shared.lock().unwrap().window = Some(window.as_weak());
     *handler.peer_id.lock().unwrap() = id.clone();
@@ -301,7 +321,14 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
         .lc
         .write()
         .unwrap()
-        .initialize(id, ConnType::DEFAULT_CONN, None, force_relay, None, None, None, "");
+        .initialize(id.clone(), ConnType::DEFAULT_CONN, None, force_relay, None, None, None, "");
+    // Sessions always start with the customer's sound off (it is saved per device, so set it each time).
+    {
+        let mut lc = session.lc.write().unwrap();
+        if !lc.get_toggle_option("disable-audio") {
+            let _ = lc.toggle_option("disable-audio".to_owned());
+        }
+    }
 
     {
         let s = session.clone();
@@ -332,6 +359,37 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
         if let Some(name) = key_name(&text, ctrl) {
             s.input_key(&name, down, false, alt, ctrl, shift, meta);
         }
+    });
+
+    let (s, weak) = (session.clone(), window.as_weak());
+    window.on_send_chat(move |text| {
+        s.send_chat(text.to_string());
+        if let Some(w) = weak.upgrade() {
+            push_chat(&w, true, text.to_string());
+        }
+    });
+
+    let file_id = id.clone();
+    window.on_open_files(move || {
+        if let Err(e) = crate::run_me(vec!["--file-transfer", file_id.as_str()]) {
+            log::error!("Could not open file transfer for {file_id}: {e}");
+        }
+    });
+
+    let (s, h) = (session.clone(), handler.clone());
+    window.on_reconnect(move || {
+        h.status("Connecting…".into(), "".into(), false);
+        s.reconnect(false);
+    });
+
+    let (s, h) = (session.clone(), handler.clone());
+    window.on_restart(move || {
+        s.restart_remote_device();
+        h.status(
+            "Restarting the computer".into(),
+            "Press Try again in a minute or two to reconnect.".into(),
+            true,
+        );
     });
 
     let s = session.clone();

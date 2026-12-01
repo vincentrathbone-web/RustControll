@@ -16,6 +16,8 @@ mod cm;
 mod admin;
 #[cfg(feature = "admin")]
 mod session;
+#[cfg(feature = "admin")]
+mod files;
 
 /// First letter of a name, upper-cased, for the round avatar ("?" if empty).
 pub fn initial(name: &str) -> String {
@@ -63,6 +65,8 @@ pub fn start(args: &mut [String]) {
         Some("--cm") => cm::run(),
         #[cfg(feature = "admin")]
         Some("--connect") if args.len() > 1 => session::run(&args[1], args[2..].to_vec()),
+        #[cfg(feature = "admin")]
+        Some("--file-transfer") if args.len() > 1 => files::run(&args[1], args[2..].to_vec()),
         Some(_) => {
             // Not built in Slint yet: use the stock screens.
             crate::ui::start(args);

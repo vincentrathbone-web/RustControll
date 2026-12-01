@@ -276,6 +276,16 @@ export component ClientConnection inherits Window {
                             if (t != "") { root.send-chat(t); self.text = ""; }
                         }
                     }
+                    Rectangle {
+                        width: 56px;
+                        border-radius: 7px;
+                        background: send-ta.pressed ? #005bbf : Theme.bubble-me;
+                        accessible-role: button;
+                        accessible-label: "Send";
+                        accessible-action-default => { if (input.text != "") { root.send-chat(input.text); input.text = ""; } }
+                        Text { text: "Send"; color: white; font-size: 13px; }
+                        send-ta := TouchArea { clicked => { if (input.text != "") { root.send-chat(input.text); input.text = ""; } } }
+                    }
                 }
             }
         }

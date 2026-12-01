@@ -22,6 +22,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
   - Device info (Windows version, brand, model) refreshes on every connect.
   - History per device: start, end, duration, notes, and CSV export for invoicing.
   - Session tools: multi-monitor, Ctrl+Alt+Del, clipboard, tabs, chat, restart and reconnect.
+  - Sessions always start with the customer's sound off (decided 1 Dec 2026: no music from the client PC).
   - Dual-pane file transfer.
   - No app lock.
 - **Client app**
@@ -207,9 +208,35 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - Live screenshot: `docs/screens/live-admin-devices.png`. Session captures are not kept, because they show this PC's desktop.
 - ⚠️ **One-PC quirk:** both copies share one ID here, so the server's stored key can mismatch ("pk mismatch, fall back to non-secure"). The session window then asks "Insecure connection… Continue anyway?". On real customer PCs this should not happen.
 - ⚠️ **Not live-tested yet:** mouse and keyboard input (testing on one PC would type into this PC's own desktop). Test with a second PC or VM. Also untested: wheel direction and Ctrl+letter shortcuts.
-- **R2 still open (later):** multi-monitor switch, clipboard, chat in the session window, history screen with CSV export, brand/model details (not in RustDesk's peer info), tile wallpapers, restart remote.
-- Unit tests: 14 (`cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
+- **R2 still open (later):** multi-monitor switch, clipboard, history screen with CSV export, brand/model details (not in RustDesk's peer info), tile wallpapers. (Chat and restart were done in R3.)
+- Unit tests: 17 after R3 (`cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
 - Copies: client `D:\Tools\rc-client\`, admin `D:\Tools\rc-admin2\` (the old Sciter admin-test copy in `D:\Tools\rc-admin\` is no longer needed).
+
+### R3 progress (1 Dec 2026)
+
+- ✅ **Session toolbar:** the session window now has Chat, Files, Reconnect, Restart (with a confirm dialog), Ctrl+Alt+Del and Disconnect.
+- ✅ **Chat on both sides:**
+  - The admin side has a chat panel with an unread count on the Chat button, and messages go out through `send_chat`.
+  - The client chat box has a Send button too, not just Enter.
+- ✅ **Sound off by default:** at every session start, `session.rs` turns on RustDesk's `disable-audio` toggle (it is saved per device, so it is set each time). User's decision: never hear the client PC's sound.
+- ✅ **Reconnect:** calls `session.reconnect(false)`. After a reconnect the engine may not send peer info again, so the "Connecting…" note now clears on the first frame.
+- ✅ **Restart:** calls `restart_remote_device()` after the confirm dialog, then shows "press Try again to reconnect". Not live-tested, because on one PC it would restart this computer.
+- ✅ **Two-pane file transfer** (`ui-slint/admin-files.slint`, `src/slint_ui/files.rs`): opened by the Files button as `rustdesk.exe --file-transfer <id>` (its own process and its own Accept on the client).
+  - Layout: left pane is this PC (read directly with `base::fs::read_dir`), right pane is the customer's PC (`read_remote_dir`; "" opens their home folder).
+  - Folders: Up, Go, Refresh, and double-click to open. Drives show at "/" on Windows.
+  - Moving files: Send / Get the selected file or folder (`send_files`), New folder on either side (`create_dir`).
+  - Transfer list: progress, Done / Failed / Cancelled, and a Cancel button.
+  - "Replace this file?" dialog with "Do this for all" (`set_confirm_override_file`).
+  - Window state lives in thread-locals on the UI thread; engine events reach it via `upgrade_in_event_loop`.
+- ✅ **Live test on one PC passed:**
+  - Chat worked both ways. Reconnect gave a clean picture again.
+  - The admin log showed no audio output opened, so sound is off.
+  - Files opened from the session and needed a separate Accept. Uploading `hello.txt` gave "Done" and the file arrived.
+  - Downloading it back asked "Replace this file?"; after Replace the content matched.
+  - New folder on the customer side worked. Close and Disconnect closed everything.
+  - Test folders: `D:\Tools\ft-test\local` and `...\remote`.
+- **Test helper:** `tools/live-test/uia.ps1` now has `-Value` (types into a text box) and `-Nth` (picks the 2nd, 3rd, … control with the same name).
+- **Known limits (file transfer v1):** no delete or rename yet, one selected item at a time (no multi-select or drag and drop), hidden files are never shown, and old unfinished jobs are not resumed.
 
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
