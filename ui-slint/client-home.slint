@@ -7,10 +7,10 @@ import { Theme, Card, Label } from "theme.slint";
 export component ClientHome inherits Window {
     // Branding (white-label placeholders until R4).
     in property <string> app-name: "RustControll";
-    in property <string> company: "[YOUR COMPANY]";
-    in property <string> phone: "[PHONE]";
-    in property <string> email: "[EMAIL]";
-    in property <string> website: "[WEBSITE]";
+    in property <string> company: "Controll IT Services";
+    in property <string> phone: "+27 68 685 2742";
+    in property <string> email: "vincent@controll.co.za";
+    in property <string> website: "controll.co.za";
     in property <string> version: "";
 
     // Live values from the RustDesk engine.
@@ -38,17 +38,13 @@ export component ClientHome inherits Window {
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            Rectangle {
-                width: 44px;
-                height: 44px;
-                border-radius: 10px;
-                background: Theme.accent;
-                Text {
-                    text: "RC";
-                    color: white;
-                    font-size: 18px;
-                    font-weight: 700;
-                }
+            Image {
+                width: 56px;
+                height: 56px;
+                source: @image-url("../res/brand/logo.png");
+                image-fit: contain;
+                accessible-role: image;
+                accessible-label: root.company + " logo";
             }
             VerticalLayout {
                 alignment: center;

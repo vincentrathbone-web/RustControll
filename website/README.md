@@ -8,8 +8,8 @@ No build step: upload this folder to any static host.
 - `help.pdf` is `help.html` printed to one A4 page.
 - `style.css` holds the shared look, with light and dark modes and print styles.
 
-Before going live, replace `[YOUR COMPANY]`, `[PHONE]`, `[EMAIL]` and `[WEBSITE]`
-(the same placeholders the apps use).
+Branding (Controll IT Services, phone, email, website, `logo.png`) is filled in; keep it in step
+with the apps (`ui-slint/*.slint` defaults and `res/brand/logo.png`).
 
 Remake the PDF after changing `help.html`:
 

@@ -48,6 +48,34 @@ fn build_manifest() {
     }
 }
 
+/// RustControll (Slint builds): our icon, manifest and file details in the exe.
+#[cfg(all(windows, feature = "slint", not(feature = "inline")))]
+fn build_rustcontroll_resources() {
+    if std::env::var("PROFILE").unwrap_or_default() != "release" {
+        return;
+    }
+    let product = if std::env::var_os("CARGO_FEATURE_ADMIN").is_some() {
+        "RustControll Admin"
+    } else {
+        "RustControll"
+    };
+    let mut res = winres::WindowsResource::new();
+    res.set_icon("res/icon.ico")
+        .set_manifest_file("res/manifest.xml")
+        .set("ProductName", product)
+        .set("FileDescription", product)
+        .set("CompanyName", "Controll IT Services (Pty) Ltd.")
+        .set(
+            "LegalCopyright",
+            "© 2026 Controll IT Services (Pty) Ltd. Based on RustDesk © Purslane Ltd (AGPL v3).",
+        );
+    if let Err(e) = res.compile() {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+    println!("cargo:rerun-if-changed=res/icon.ico");
+}
+
 // bionic only exports getifaddrs()/freeifaddrs() from API 24, while the jniLibs
 // are built against the API 21 sysroot (flutter/ndk_*.sh). webrtc-util calls
 // them, so without this the android link fails on undefined symbols.
@@ -103,6 +131,8 @@ fn main() {
     hbb_common::gen_version();
     #[cfg(feature = "slint")]
     build_slint();
+    #[cfg(all(windows, feature = "slint", not(feature = "inline")))]
+    build_rustcontroll_resources();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
     build_manifest();

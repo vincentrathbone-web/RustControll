@@ -281,6 +281,16 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - The client swap and restart also passed, and its update card was gone afterwards.
   - Build files for the release are in `D:\Tools\rc-release-0.5.1\`.
 
+### Branding (1 Dec 2026)
+
+- ✅ The user gave the details for the apps and website: **Controll IT Services (Pty) Ltd.**, phone +27 68 685 2742, email vincent@controll.co.za, website https://controll.co.za. Short name "Controll IT Services" in the screens; the full legal name in the website footer.
+- ✅ Logo: `res/brand/logo.png` (copied from the user's branding folder `Asset 3@0.5x.png`, a purple circle). It's on the client Home screen (56 px, embedded at build time via `@image-url`) and in `website/logo.png`.
+- ✅ Program and tray icons: `res/icon.ico`, `res/tray-icon.ico` and `res/*.png` are rebuilt from the logo by `tools/make-icons.ps1`. Run it again if the logo changes.
+- ✅ The exe icon was missing in Slint builds: upstream only embeds it with the old `inline` feature. `build.rs` now has `build_rustcontroll_resources()` (Slint release builds only), which adds the icon, RustDesk's usual DPI manifest, and our file details: ProductName "RustControll" / "RustControll Admin", Company "Controll IT Services (Pty) Ltd.", and a copyright line that credits RustDesk. Checked: both exes show the Controll icon and these details.
+- ✅ The Slint defaults in `ui-slint/*.slint` now hold the real details instead of `[YOUR COMPANY]` etc.
+- ✅ `website/help.html`, `website/index.html` and `help.pdf` are filled in and remade.
+- ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
+
 **How to make a release (manual, Actions are off)**
 1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`--features slint`) and copy its `target\release\rustdesk.exe` somewhere. Then build the admin (`--features admin`).
 2. `tools\release-sign\target\release\release-sign.exe sign D:\Tools\rc-signing\update-key.secret <version> <client.exe> <admin.exe> <out-dir> "<notes>"`
