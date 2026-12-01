@@ -330,8 +330,8 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 - ✅ New `CLAUDE.md`: points to this file and `AGENTS.md` (upstream, left unchanged) and lists our own rules.
 - ✅ `tools/live-test/README.md` now describes the real admin app and the admin-first start order.
 - ✅ Roadmap corrected and republished (version 18): icons ticked, exe name split out; Restart split from Reconnect (not live-tested); monitors, copy and paste, and a first branded release added as open tasks.
-- ℹ️ GitHub's repo description and homepage are still upstream RustDesk's (a GitHub setting, not a file).
-- ✅ Server setup details (IP address, hosting panel, firewall) were removed from this file and from its git history (2 Dec 2026).
+- ✅ GitHub repo description is now "RustControll: remote support by Controll IT Services (fork of RustDesk)" and the website link is https://controll.co.za (2 Dec 2026).
+- ✅ Server setup details (IP address, hosting panel, firewall) were removed from this file and from its git history (2 Dec 2026). The old commits were rewritten and force-pushed, and tag v0.5.1 moved to its rewritten commit. The removed notes are saved privately at `D:\Tools\rc-server-notes.md`. GitHub may still serve the old commits by their exact old IDs until it cleans them up.
 
 **How to make a release (manual, Actions are off)**
 1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`--features slint`) and copy its `target\release\rustdesk.exe` somewhere. Then build the admin (`--features admin`).
