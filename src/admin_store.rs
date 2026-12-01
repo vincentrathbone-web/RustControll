@@ -310,6 +310,128 @@ impl Store {
         v.sort_by(|a, b| b.start.cmp(&a.start));
         v
     }
+
+    /// Finished sessions that started in [from, to) for one customer ("" = all), oldest first.
+    pub fn sessions_between(&self, customer_id: &str, from: i64, to: i64) -> Vec<SessionRecord> {
+        let mut v: Vec<SessionRecord> = self
+            .data
+            .sessions
+            .iter()
+            .filter(|s| s.end.is_some() && s.start >= from && s.start < to)
+            .filter(|s| {
+                customer_id.is_empty()
+                    || self.device(&s.device_id).map(|d| d.customer_id.as_str()) == Some(customer_id)
+            })
+            .cloned()
+            .collect();
+        v.sort_by_key(|s| s.start);
+        v
+    }
+}
+
+// ---------- CSV export for invoicing (port of the prototype's csv.ts) ----------
+
+pub const CSV_COLUMNS: [&str; 8] =
+    ["Date", "Customer", "Device", "ID", "Start", "End", "Duration (minutes)", "Notes"];
+
+/// Quotes a field when Excel needs it.
+pub fn csv_field(s: &str) -> String {
+    let needs = s.contains(['"', ',', '\r', '\n']) || s.starts_with(char::is_whitespace) || s.ends_with(char::is_whitespace);
+    if needs {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_owned()
+    }
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct ExportSummary {
+    pub sessions: usize,
+    pub devices: usize,
+    pub minutes: i64,
+}
+
+fn local(t: i64) -> hbb_common::chrono::DateTime<hbb_common::chrono::Local> {
+    use hbb_common::chrono::TimeZone;
+    hbb_common::chrono::Local
+        .timestamp_opt(t, 0)
+        .single()
+        .unwrap_or_else(hbb_common::chrono::Local::now)
+}
+
+/// The CSV text (UTF-8 BOM, CRLF, opens cleanly in Excel) and its summary.
+pub fn export_csv(store: &Store, customer_id: &str, from: i64, to: i64) -> (String, ExportSummary) {
+    let list = store.sessions_between(customer_id, from, to);
+    let mut lines = vec![CSV_COLUMNS.map(csv_field).join(",")];
+    let mut devices = std::collections::HashSet::new();
+    let mut minutes = 0;
+    for s in &list {
+        let dev = store.device(&s.device_id);
+        let cust = dev.and_then(|d| store.customer(&d.customer_id));
+        let end = s.end.unwrap_or(s.start);
+        let mins = duration_minutes(s.start, end);
+        minutes += mins;
+        devices.insert(s.device_id.clone());
+        let row = [
+            local(s.start).format("%Y-%m-%d").to_string(),
+            cust.map(|c| c.name.clone()).unwrap_or_default(),
+            dev.and_then(|d| d.hostname.clone()).unwrap_or_default(),
+            s.device_id.clone(),
+            local(s.start).format("%H:%M").to_string(),
+            local(end).format("%H:%M").to_string(),
+            mins.to_string(),
+            s.note.clone(),
+        ];
+        lines.push(row.iter().map(|f| csv_field(f)).collect::<Vec<_>>().join(","));
+    }
+    let csv = format!("\u{feff}{}\r\n", lines.join("\r\n"));
+    (csv, ExportSummary { sessions: list.len(), devices: devices.len(), minutes })
+}
+
+/// "sessions-Smith-Dental-2026-12-01-to-2026-12-31.csv".
+pub fn export_file_name(customer_name: &str, from: &str, to: &str) -> String {
+    let mut safe = String::new();
+    for c in customer_name.chars() {
+        if c.is_ascii_alphanumeric() {
+            safe.push(c);
+        } else if !safe.ends_with('-') {
+            safe.push('-');
+        }
+    }
+    let safe = safe.trim_matches('-');
+    let safe = if safe.is_empty() { "All-customers" } else { safe };
+    format!("sessions-{safe}-{from}-to-{to}.csv")
+}
+
+/// 65 -> "1 h 5 min", 40 -> "40 min".
+pub fn format_minutes(m: i64) -> String {
+    if m >= 60 {
+        if m % 60 == 0 {
+            format!("{} h", m / 60)
+        } else {
+            format!("{} h {} min", m / 60, m % 60)
+        }
+    } else {
+        format!("{m} min")
+    }
+}
+
+// ---------- Wallpaper pictures (one small JPEG per device) ----------
+
+pub fn wallpaper_path(id: &str) -> PathBuf {
+    let mut p = Store::default_path();
+    p.set_file_name("wallpapers");
+    p.join(format!("{}.jpg", clean_id(id)))
+}
+
+pub fn save_wallpaper(id: &str, jpg: &[u8]) -> std::io::Result<()> {
+    let path = wallpaper_path(id);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, jpg)?;
+    std::fs::rename(tmp, path)
 }
 
 #[cfg(test)]
@@ -408,5 +530,23 @@ mod tests {
         assert_eq!(s.customers().len(), 1);
         assert_eq!(s.devices(None).len(), 1);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn exports_invoicing_csv() {
+        let (mut s, cid) = store_with_customer();
+        s.add_device("184302557", &cid).unwrap();
+        let a = s.start_session("184302557", 1_000_000).unwrap();
+        s.end_session(&a.id, 1_000_000 + 65 * 60).unwrap();
+        s.set_note(&a.id, "Fixed Outlook, \"again\"").unwrap();
+        s.start_session("184302557", 1_000_500).unwrap(); // still running: left out
+        let (csv, sum) = export_csv(&s, &cid, 0, 2_000_000);
+        assert_eq!(sum, ExportSummary { sessions: 1, devices: 1, minutes: 65 });
+        assert!(csv.starts_with("\u{feff}Date,Customer,Device,ID,Start,End,Duration (minutes),Notes\r\n"));
+        assert!(csv.contains(",Smith Dental,,184302557,"));
+        assert!(csv.contains(",65,\"Fixed Outlook, \"\"again\"\"\"\r\n"));
+        assert_eq!(export_csv(&s, "other", 0, 2_000_000).1.sessions, 0);
+        assert_eq!(export_file_name("Smith Dental", "2026-12-01", "2026-12-31"), "sessions-Smith-Dental-2026-12-01-to-2026-12-31.csv");
+        assert_eq!(format_minutes(65), "1 h 5 min");
     }
 }

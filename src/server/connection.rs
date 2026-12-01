@@ -2027,6 +2027,7 @@ impl Connection {
                 "supported_privacy_mode_impl".into(),
                 json!(privacy_mode::get_supported_privacy_mode_impl()),
             );
+            platform_additions.extend(crate::rustcontroll::device_info::details());
         }
         #[cfg(target_os = "macos")]
         {

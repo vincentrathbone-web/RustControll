@@ -55,6 +55,25 @@ fn save_sized(win: &MinimalSoftwareWindow, path: &std::path::Path, w: u32, h: u3
     println!("wrote {}", path.display());
 }
 
+/// A drawn stand-in for a customer's wallpaper (sky gradient + hills), tinted per device.
+fn fake_wallpaper(tint: u32) -> slint::Image {
+    let (w, h) = (320u32, 180u32);
+    let (tr, tg, tb) = ((tint >> 16) as f32, ((tint >> 8) & 255) as f32, (tint & 255) as f32);
+    let mut px = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(w, h);
+    for (i, p) in px.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = ((i as u32 % w) as f32, (i as u32 / w) as f32);
+        let hill = 120.0 + 25.0 * ((x / 40.0).sin() + (x / 17.0).cos() * 0.4);
+        let t = y / h as f32;
+        let (r, g, b) = if y > hill {
+            (tr * 0.35, tg * 0.45 + 30.0, tb * 0.35)
+        } else {
+            (tr * (1.0 - t) + 255.0 * t * 0.6, tg * (1.0 - t) + 220.0 * t * 0.6, tb * (1.0 - t) + 200.0 * t * 0.6)
+        };
+        *p = slint::Rgba8Pixel { r: r.min(255.0) as u8, g: g.min(255.0) as u8, b: b.min(255.0) as u8, a: 255 };
+    }
+    slint::Image::from_rgba8(px)
+}
+
 fn main() {
     let out = std::path::PathBuf::from(std::env::args().nth(1).expect("out dir"));
     let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
@@ -100,6 +119,8 @@ fn main() {
         online,
         initial: name[0..1].into(),
         tint: slint::Color::from_rgb_u8((tint >> 16) as u8, (tint >> 8) as u8, tint as u8),
+        wallpaper: if online { fake_wallpaper(tint) } else { Default::default() },
+        has_wallpaper: online,
     };
     let group = |name: &str, devices: Vec<DeviceTile>| CustomerGroup {
         name: name.into(),
@@ -147,6 +168,52 @@ fn main() {
     admin.set_add_id("209 447 813".into());
     admin.set_add_error("Already in your list as DR-SMITH-LAPTOP.".into());
     save_sized(&win, &out.join("slint-admin-add-device.png"), 1280, 800);
+
+    admin.set_show_add(false);
+    admin.set_detail(DeviceDetail {
+        id: "184302557".into(),
+        id_text: "184 302 557".into(),
+        name: "RECEPTION-PC".into(),
+        customer: "Smith Dental".into(),
+        online: true,
+        wallpaper: fake_wallpaper(0xe08a6a),
+        has_wallpaper: true,
+        has_info: true,
+        os: "Windows 11 Pro 23H2".into(),
+        brand: "Dell".into(),
+        model: "OptiPlex 7010".into(),
+        hostname: "RECEPTION-PC".into(),
+        username: "reception".into(),
+        client_version: "1.5.3".into(),
+        updated: "Mon 1 Dec 2026, 09:12".into(),
+    });
+    let srow = |date: &str, start: &str, end: &str, dur: &str, note: &str| SessionRow {
+        id: format!("s{start}").into(),
+        date: date.into(),
+        start: start.into(),
+        end: end.into(),
+        duration: dur.into(),
+        note: note.into(),
+    };
+    admin.set_history(ModelRc::new(VecModel::from(vec![
+        srow("Mon 1 Dec 2026", "09:12", "09:40", "28 min", "Outlook kept asking for the password; re-added the account."),
+        srow("Thu 27 Nov 2026", "14:03", "15:10", "1 h 7 min", "Printer driver update"),
+        srow("Tue 18 Nov 2026", "08:30", "08:41", "11 min", ""),
+    ])));
+    admin.set_month_summary("December 2026: 1 session · 28 min".into());
+    admin.set_show_details(true);
+    save_sized(&win, &out.join("slint-admin-details.png"), 1280, 800);
+    admin.set_export_customers(ModelRc::new(VecModel::from(vec![
+        slint::SharedString::from("Smith Dental"),
+        "All customers".into(),
+    ])));
+    admin.set_export_summary("3 sessions on 2 devices · 1 h 46 min".into());
+    admin.set_export_ok(true);
+    admin.set_export_done("Saved sessions-Smith-Dental-2026-12-01-to-2026-12-31.csv to your Downloads folder.".into());
+    admin.set_show_export(true);
+    save_sized(&win, &out.join("slint-admin-export.png"), 1280, 800);
+    admin.set_show_export(false);
+    admin.set_show_details(false);
 
     admin.set_show_add(false);
     admin.set_groups(ModelRc::new(VecModel::<CustomerGroup>::default()));

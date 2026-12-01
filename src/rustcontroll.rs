@@ -9,6 +9,8 @@
 
 use hbb_common::config;
 
+pub mod device_info;
+
 /// Shown in window titles and used for the config folder (`%APPDATA%\RustControll`).
 #[cfg(not(any(feature = "admin", feature = "admin-test")))]
 pub const APP_NAME: &str = "RustControll";

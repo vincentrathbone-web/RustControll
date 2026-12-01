@@ -2,7 +2,7 @@
 // Matches the "Admin · Devices" and "Add device" screens on the design canvas and
 // prototype/src/admin/DevicesScreen.tsx + dialogs.tsx.
 
-import { Button, LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Button, LineEdit, ComboBox, ScrollView, ListView, TextEdit } from "std-widgets.slint";
 import { Theme, Card, Label, BigButton } from "theme.slint";
 
 export struct DeviceTile {
@@ -12,7 +12,36 @@ export struct DeviceTile {
     subtitle: string,  // brand + model, or "Connect once to fill in details"
     online: bool,
     initial: string,   // first letter, for the placeholder picture
-    tint: color,       // placeholder picture colour (wallpapers come in R4)
+    tint: color,       // placeholder picture colour (until a wallpaper arrives)
+    wallpaper: image,  // the customer's wallpaper, sent on connect (R4)
+    has-wallpaper: bool,
+}
+
+export struct SessionRow {
+    id: string,
+    date: string,      // "Mon 1 Dec 2026"
+    start: string,     // "09:12"
+    end: string,       // "09:40" or "Running"
+    duration: string,  // "28 min"
+    note: string,
+}
+
+export struct DeviceDetail {
+    id: string,
+    id-text: string,
+    name: string,
+    customer: string,
+    online: bool,
+    wallpaper: image,
+    has-wallpaper: bool,
+    has-info: bool,
+    os: string,
+    brand: string,
+    model: string,
+    hostname: string,
+    username: string,
+    client-version: string,
+    updated: string,   // "Mon 1 Dec 2026, 09:12"
 }
 
 export struct CustomerGroup {
@@ -52,6 +81,7 @@ component OnlinePill inherits Rectangle {
 component Tile inherits Rectangle {
     in property <DeviceTile> device;
     callback open();
+    callback details();
     width: 230px;
     height: 200px;
     border-radius: 12px;
@@ -69,13 +99,19 @@ component Tile inherits Rectangle {
     VerticalLayout {
         padding: 10px;
         spacing: 4px;
-        // Picture: placeholder until wallpapers arrive (R4).
+        // Picture: the customer's wallpaper, or a coloured placeholder until the first connect.
         Rectangle {
             height: 118px;
             border-radius: 8px;
             background: @linear-gradient(160deg, root.device.tint 0%, root.device.tint.darker(40%) 100%);
             clip: true;
-            Text {
+            if root.device.has-wallpaper: Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.device.wallpaper;
+                image-fit: cover;
+            }
+            if !root.device.has-wallpaper: Text {
                 text: root.device.initial;
                 font-size: 44px;
                 font-weight: 700;
@@ -90,6 +126,19 @@ component Tile inherits Rectangle {
         Text { text: root.device.name; font-size: 14px; font-weight: 600; color: Theme.text; overflow: elide; }
         Text { text: "ID " + root.device.id-text; font-size: 12px; color: Theme.muted; }
         Text { text: root.device.subtitle; font-size: 12px; color: Theme.muted; overflow: elide; }
+    }
+    Rectangle {
+        x: parent.width - self.width - 18px;
+        y: 18px;
+        width: dt.preferred-width + 18px;
+        height: 24px;
+        border-radius: 6px;
+        background: dta.pressed ? #d8d8dc : (dta.has-hover ? #ffffff : #ffffffe6);
+        accessible-role: button;
+        accessible-label: "Details for " + root.device.name;
+        accessible-action-default => { root.details(); }
+        dt := Text { text: "Details"; font-size: 12px; color: Theme.text; }
+        dta := TouchArea { clicked => { root.details(); } }
     }
 }
 
@@ -188,6 +237,36 @@ export component AdminDevices inherits Window {
     callback add-id-edited(string);
     callback add-customer(string);
 
+    // Device details page (shown over the tiles).
+    in-out property <bool> show-details: false;
+    in property <DeviceDetail> detail;
+    in property <[SessionRow]> history: [];
+    in property <string> month-summary: "";
+    callback open-details(string);
+    callback connect-files(string);
+    // Note dialog.
+    in-out property <bool> show-note: false;
+    in-out property <string> note-session: "";
+    in-out property <string> note-text: "";
+    in property <string> note-when: "";
+    callback save-note(string, string);
+    callback edit-note(string);
+    // Remove device (confirm first).
+    in-out property <bool> show-remove: false;
+    callback remove-device(string);
+    // Export for invoicing.
+    in-out property <bool> show-export: false;
+    in property <[string]> export-customers: [];   // customers + "All customers"
+    in-out property <int> export-customer-index: 0;
+    in-out property <int> export-period-index: 0;
+    in property <string> export-summary: "";
+    in property <bool> export-ok: false;
+    in property <string> export-done: "";
+    callback open-export();
+    callback export-changed();
+    callback export-now();
+    callback open-exports-folder();
+
     title: company + " Support";
     preferred-width: 1280px;
     preferred-height: 800px;
@@ -215,6 +294,14 @@ export component AdminDevices inherits Window {
                     vertical-alignment: center;
                 }
                 Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    BigButton {
+                        width: 120px;
+                        text: "Export CSV";
+                        clicked => { root.open-export(); }
+                    }
+                }
                 VerticalLayout {
                     alignment: center;
                     BigButton {
@@ -293,6 +380,7 @@ export component AdminDevices inherits Window {
                                 y: floor(i / sv.cols) * root.tile-step-y;
                                 device: d;
                                 open => { root.connect(d.id); }
+                                details => { root.open-details(d.id); }
                             }
                         }
                     }
@@ -323,8 +411,238 @@ export component AdminDevices inherits Window {
                     vertical-alignment: center;
                 }
                 Rectangle { }
-                Text { text: "Double-click a device to connect"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+                Text { text: "Double-click a device to connect · Details shows history and notes"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
             }
+        }
+    }
+
+    // ---------- Device details page ----------
+    if root.show-details: Rectangle {
+        x: 240px;
+        y: 60px;
+        width: parent.width - 240px;
+        height: parent.height - 60px - 28px;
+        background: Theme.bg;
+        TouchArea { }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            HorizontalLayout {
+                alignment: start;
+                LinkText { text: "‹ Devices"; clicked => { root.show-details = false; } }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                Rectangle {
+                    width: 160px;
+                    height: 90px;
+                    border-radius: 8px;
+                    clip: true;
+                    background: #3a3f4b;
+                    if root.detail.has-wallpaper: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: root.detail.wallpaper;
+                        image-fit: cover;
+                        accessible-role: image;
+                        accessible-label: root.detail.name + " wallpaper";
+                    }
+                    if !root.detail.has-wallpaper: Text {
+                        text: "Picture appears after the first connection";
+                        width: parent.width - 16px;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                        font-size: 11px;
+                        color: #ffffffb3;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        Text { text: root.detail.name; font-size: 24px; font-weight: 700; color: Theme.text; }
+                        VerticalLayout { alignment: center; OnlinePill { online: root.detail.online; } }
+                    }
+                    Text { text: "ID " + root.detail.id-text + " · " + root.detail.customer; font-size: 14px; color: Theme.muted; }
+                }
+                Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        BigButton { width: 110px; text: "Remove"; clicked => { root.show-remove = true; } }
+                        BigButton { width: 120px; text: "Export CSV"; clicked => { root.open-export(); } }
+                        BigButton { width: 130px; text: "Transfer files"; clicked => { root.connect-files(root.detail.id); } }
+                        BigButton { width: 110px; text: "Connect"; primary: true; clicked => { root.connect(root.detail.id); } }
+                    }
+                }
+            }
+            if !root.detail.online: Text {
+                text: "This device is offline. Ask the customer to open the app, then try again.";
+                font-size: 13px;
+                color: Theme.muted;
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 16px;
+                // Device info
+                Card {
+                    width: 320px;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+                        alignment: start;
+                        Text { text: "Device info"; font-size: 17px; font-weight: 600; color: Theme.text; }
+                        if !root.detail.has-info: Text {
+                            text: "Nothing yet. Windows version, brand and model fill in when you first connect.";
+                            wrap: word-wrap; font-size: 13px; color: Theme.muted;
+                        }
+                        if root.detail.has-info: GridLayout {
+                            spacing: 8px;
+                            Row { Text { text: "Windows"; color: Theme.muted; font-size: 13px; } Text { text: root.detail.os; color: Theme.text; font-size: 13px; wrap: word-wrap; } }
+                            Row { Text { text: "Brand"; color: Theme.muted; font-size: 13px; } Text { text: root.detail.brand; color: Theme.text; font-size: 13px; } }
+                            Row { Text { text: "Model"; color: Theme.muted; font-size: 13px; } Text { text: root.detail.model; color: Theme.text; font-size: 13px; wrap: word-wrap; } }
+                            Row { Text { text: "Computer name"; color: Theme.muted; font-size: 13px; } Text { text: root.detail.hostname; color: Theme.text; font-size: 13px; } }
+                            Row { Text { text: "Signed-in user"; color: Theme.muted; font-size: 13px; } Text { text: root.detail.username; color: Theme.text; font-size: 13px; } }
+                            Row { Text { text: "Client app"; color: Theme.muted; font-size: 13px; } Text { text: root.detail.client-version; color: Theme.text; font-size: 13px; } }
+                        }
+                        if root.detail.has-info: Text {
+                            text: "Updated when you last connected: " + root.detail.updated;
+                            wrap: word-wrap; font-size: 12px; color: Theme.muted;
+                        }
+                    }
+                }
+                // Session history
+                Card {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            Text { text: "Session history"; font-size: 17px; font-weight: 600; color: Theme.text; }
+                            Rectangle { }
+                            Text { text: root.month-summary; font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+                        }
+                        if root.history.length == 0: Text { text: "No sessions yet."; font-size: 13px; color: Theme.muted; }
+                        if root.history.length > 0: HorizontalLayout {
+                            spacing: 10px;
+                            padding-right: 8px;
+                            Text { text: "Date"; width: 120px; font-size: 12px; color: Theme.muted; }
+                            Text { text: "Start"; width: 50px; font-size: 12px; color: Theme.muted; }
+                            Text { text: "End"; width: 60px; font-size: 12px; color: Theme.muted; }
+                            Text { text: "Duration"; width: 80px; font-size: 12px; color: Theme.muted; }
+                            Text { text: "Notes"; horizontal-stretch: 1; font-size: 12px; color: Theme.muted; }
+                            Rectangle { width: 44px; }
+                        }
+                        if root.history.length > 0: ListView {
+                            vertical-stretch: 1;
+                            for s in root.history: HorizontalLayout {
+                                height: 34px;
+                                spacing: 10px;
+                                padding-right: 8px;
+                                Text { text: s.date; width: 120px; font-size: 13px; color: Theme.text; vertical-alignment: center; }
+                                Text { text: s.start; width: 50px; font-size: 13px; color: Theme.text; vertical-alignment: center; }
+                                Text { text: s.end; width: 60px; font-size: 13px; color: Theme.text; vertical-alignment: center; }
+                                Text { text: s.duration; width: 80px; font-size: 13px; color: Theme.text; vertical-alignment: center; }
+                                Text { text: s.note != "" ? s.note : "No note"; horizontal-stretch: 1; font-size: 13px; color: s.note != "" ? Theme.text : Theme.muted; vertical-alignment: center; overflow: elide; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 44px;
+                                        height: 24px;
+                                        border-radius: 6px;
+                                        background: ea.has-hover ? #e8e8ed : #f0f0f2;
+                                        accessible-role: button;
+                                        accessible-label: "Edit note for " + s.date + " " + s.start;
+                                        accessible-action-default => { root.edit-note(s.id); }
+                                        Text { text: "Edit"; font-size: 12px; color: Theme.accent; }
+                                        ea := TouchArea { clicked => { root.edit-note(s.id); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Note dialog ----------
+    if root.show-note: DialogFrame {
+        title: "Session note";
+        card-width: 480px;
+        close => { root.show-note = false; }
+        Text { text: root.note-when; font-size: 13px; color: Theme.muted; }
+        TextEdit {
+            height: 110px;
+            text <=> root.note-text;
+            accessible-label: "Note";
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: end;
+            BigButton { width: 110px; text: "Cancel"; clicked => { root.show-note = false; } }
+            BigButton { width: 110px; text: "Save"; primary: true; clicked => { root.show-note = false; root.save-note(root.note-session, root.note-text); } }
+        }
+    }
+
+    // ---------- Remove device ----------
+    if root.show-remove: DialogFrame {
+        title: "Remove " + root.detail.name + "?";
+        card-width: 460px;
+        close => { root.show-remove = false; }
+        Text {
+            text: "It leaves your device list. Its session history stays in your exports. You can add it again with its ID.";
+            wrap: word-wrap; font-size: 14px; color: Theme.muted;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: end;
+            BigButton { width: 110px; text: "Cancel"; clicked => { root.show-remove = false; } }
+            BigButton { width: 110px; text: "Remove"; danger: true; clicked => { root.show-remove = false; root.remove-device(root.detail.id); } }
+        }
+    }
+
+    // ---------- Export for invoicing ----------
+    if root.show-export: DialogFrame {
+        title: "Export for invoicing";
+        card-width: 500px;
+        close => { root.show-export = false; }
+        Text { text: "Creates a CSV file you can open in Excel or import into your invoicing tool."; wrap: word-wrap; font-size: 13px; color: Theme.muted; }
+        Text { text: "Customer"; font-size: 14px; font-weight: 600; color: Theme.text; }
+        ComboBox {
+            model: root.export-customers;
+            current-index <=> root.export-customer-index;
+            accessible-label: "Customer";
+            selected => { root.export-changed(); }
+        }
+        Text { text: "Period"; font-size: 14px; font-weight: 600; color: Theme.text; }
+        ComboBox {
+            model: ["This month", "Last month", "This year", "All time"];
+            current-index <=> root.export-period-index;
+            accessible-label: "Period";
+            selected => { root.export-changed(); }
+        }
+        Rectangle {
+            border-radius: 10px;
+            background: Theme.bg;
+            height: ex.preferred-height;
+            ex := VerticalLayout {
+                padding: 12px;
+                spacing: 6px;
+                Text { text: root.export-summary; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                Text { text: "Columns: Date, Customer, Device, ID, Start, End, Duration (minutes), Notes"; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                if root.export-done != "": Text { text: root.export-done; font-size: 13px; color: #1e7a35; wrap: word-wrap; }
+                if root.export-done != "": LinkText { text: "Open the folder"; font-size: 13px; clicked => { root.open-exports-folder(); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: end;
+            BigButton { width: 110px; text: root.export-done != "" ? "Close" : "Cancel"; clicked => { root.show-export = false; } }
+            BigButton { width: 130px; text: "Export CSV"; primary: root.export-ok; clicked => { if (root.export-ok) { root.export-now(); } } }
         }
     }
 

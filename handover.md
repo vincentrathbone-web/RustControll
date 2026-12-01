@@ -238,6 +238,25 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - **Test helper:** `tools/live-test/uia.ps1` now has `-Value` (types into a text box) and `-Nth` (picks the 2nd, 3rd, … control with the same name).
 - **Known limits (file transfer v1):** no delete or rename yet, one selected item at a time (no multi-select or drag and drop), hidden files are never shown, and old unfinished jobs are not resumed.
 
+### R4 progress (1 Dec 2026)
+
+- ✅ **Client sends its details** (`src/rustcontroll/device_info.rs`, one-line hook in `src/server/connection.rs`):
+  - Added to RustDesk's `platform_additions` JSON: `rc_os` (e.g. "Windows 11 Pro 24H2"), `rc_brand`, `rc_model` (from the BIOS registry keys; Lenovo uses SystemVersion) and `rc_wallpaper` (320×180 JPEG, base64).
+  - Cached for 5 minutes so a reconnect does not redo the work.
+- ✅ **Admin saves them:** `record_peer` (session and file transfer windows) updates the device and writes the wallpaper to `%APPDATA%\RustControll Admin\config\wallpapers\<id>.jpg`.
+- ✅ **Device tiles** show the customer's wallpaper once one has arrived (tint + letter until then). A **Details** button sits on the picture; double-click still connects.
+- ✅ **Details page:** wallpaper, name, online pill, device info (Windows, brand, model, computer name, user, client version, last updated), session history with Edit note, and the month summary. Buttons: Connect, Transfer files, Export CSV, Remove (with confirm; also deletes the wallpaper file).
+- ✅ **CSV export:** customer (or All customers) and period (This month / Last month / This year / All time). Shows "N sessions on M devices · X" before saving. Saves to Downloads as `sessions-<customer>-<from>-to-<to>.csv` (UTF-8 BOM, CRLF, opens cleanly in Excel). "Show in folder" opens Explorer on the file.
+- ✅ **Tests:** 22 unit tests pass (`cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
+- ✅ **Live test on one PC passed:**
+  - After one connect, the device showed "Windows 11 Pro 25H2", Dell, Latitude 5540 and the real wallpaper (5 KB JPEG).
+  - The tile subtitle became "Dell Latitude 5540", and the Details page listed all fields plus the history.
+  - Edit note saved to `devices.json` and showed in the list.
+  - Export wrote `sessions-Test-Customer-2026-12-01-to-2026-12-31.csv` with the right rows and the note. The test file was deleted afterwards.
+- ⚠️ **Live-test gotcha:** start the **admin first, then the client**. Both copies have the same ID on one PC, and whichever starts last answers the call. If the admin starts last, it answers itself and the session times out (os error 10053).
+- Not tested live: "Open the folder" (it opens Explorer on the user's screen).
+- **Known limits:** the wallpaper cannot be read when the client runs as SYSTEM (MSI service, R5). Running sessions show "Running" and are left out of the export until they end.
+
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
 **Machine facts (30 Nov 2026)**

@@ -1,9 +1,9 @@
 //! Admin app: two-pane file transfer window (`--file-transfer <id>`), one process per window.
 //! Left pane is this PC (read directly), right pane is the customer's PC (via the engine).
 
-use super::{format_id, AdminFiles, FileRow, JobRow};
+use super::{format_id, session::record_peer, AdminFiles, FileRow, JobRow};
 use crate::{
-    admin_store::{now, DeviceInfo, Store},
+    admin_store::{now, Store},
     client::*,
     ui_session_interface::{InvokeUiSession, Session},
 };
@@ -325,25 +325,7 @@ impl InvokeUiSession for FilesHandler {
 
     fn set_peer_info(&self, pi: &PeerInfo) {
         let id = self.peer_id.lock().unwrap().clone();
-        let mut store = Store::load(Store::default_path());
-        let info = DeviceInfo {
-            hostname: pi.hostname.clone(),
-            username: pi.username.clone(),
-            os_version: pi.platform.clone(),
-            client_version: pi.version.clone(),
-            ..Default::default()
-        };
-        if let Err(e) = store.update_device_info(&id, &info) {
-            log::error!("Could not save device details: {e}");
-        }
-        let mut shared = self.shared.lock().unwrap();
-        if shared.session_log.is_none() && store.device(&id).is_some() {
-            match store.start_session(&id, now()) {
-                Ok(s) => shared.session_log = Some(s.id),
-                Err(e) => log::error!("Could not save the session start: {e}"),
-            }
-        }
-        drop(shared);
+        record_peer(&id, pi, &mut self.shared.lock().unwrap().session_log);
         let name = pi.hostname.clone();
         let sep = if pi.platform == "Windows" { "\\" } else { "/" };
         self.ui(move |w| {

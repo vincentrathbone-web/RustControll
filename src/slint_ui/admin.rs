@@ -1,13 +1,22 @@
 //! Admin app: the Devices window (customers, device tiles, Add device, online dots).
 //! Double-clicking a tile starts a remote session in its own process (`--connect <id>`).
 
-use super::{format_id, initial, AdminDevices, CustomerGroup, CustomerItem, DeviceTile};
-use crate::admin_store::{Device, Store};
-use hbb_common::{log, tokio};
+use super::{
+    format_id, initial, AdminDevices, CustomerGroup, CustomerItem, DeviceDetail, DeviceTile,
+    SessionRow,
+};
+use crate::admin_store::{
+    duration_minutes, export_csv, export_file_name, format_minutes, wallpaper_path, Device, Store,
+};
+use hbb_common::{
+    chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone},
+    log, tokio,
+};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::{
     cell::RefCell,
     collections::HashSet,
+    path::PathBuf,
     rc::Rc,
     sync::{Arc, Mutex},
     time::Duration,
@@ -33,10 +42,25 @@ fn subtitle(d: &Device) -> String {
     }
 }
 
+/// The device's saved wallpaper picture, if one has arrived.
+fn wallpaper(id: &str) -> (slint::Image, bool) {
+    let p = wallpaper_path(id);
+    if p.exists() {
+        match slint::Image::load_from_path(&p) {
+            Ok(img) => return (img, true),
+            Err(e) => log::warn!("Could not load wallpaper {}: {e:?}", p.display()),
+        }
+    }
+    (slint::Image::default(), false)
+}
+
 fn tile(d: &Device, online: &HashSet<String>) -> DeviceTile {
     let name = d.display_name();
     let t = TINTS[tint_index(&d.id)];
+    let (wallpaper, has_wallpaper) = wallpaper(&d.id);
     DeviceTile {
+        wallpaper,
+        has_wallpaper,
         id: d.id.clone().into(),
         id_text: format_id(&d.id).into(),
         initial: initial(&name).into(),
@@ -50,6 +74,165 @@ fn tile(d: &Device, online: &HashSet<String>) -> DeviceTile {
 struct State {
     store: Store,
     online: HashSet<String>,
+    last_export: Option<PathBuf>,
+}
+
+fn fmt_time(t: i64, f: &str) -> String {
+    Local
+        .timestamp_opt(t, 0)
+        .single()
+        .map(|d| d.format(f).to_string())
+        .unwrap_or_default()
+}
+
+fn midnight(d: NaiveDate) -> i64 {
+    d.and_hms_opt(0, 0, 0)
+        .and_then(|t| Local.from_local_datetime(&t).earliest())
+        .map(|t| t.timestamp())
+        .unwrap_or(0)
+}
+
+/// Export period (This month / Last month / This year / All time) as [from, to)
+/// timestamps plus the first and last day for the file name.
+fn period_range(idx: i32, now: DateTime<Local>) -> (i64, i64, String, String) {
+    let today = now.date_naive();
+    let month = |y: i32, m: u32| NaiveDate::from_ymd_opt(y, m, 1).unwrap_or(today);
+    let this_month = month(today.year(), today.month());
+    let (from, to) = match idx {
+        0 if today.month() == 12 => (this_month, month(today.year() + 1, 1)),
+        0 => (this_month, month(today.year(), today.month() + 1)),
+        1 if today.month() == 1 => (month(today.year() - 1, 12), this_month),
+        1 => (month(today.year(), today.month() - 1), this_month),
+        2 => (month(today.year(), 1), month(today.year() + 1, 1)),
+        _ => {
+            let to = today.succ_opt().unwrap_or(today);
+            return (0, midnight(to), "start".into(), today.format("%Y-%m-%d").to_string());
+        }
+    };
+    let last_day = to.pred_opt().unwrap_or(from);
+    (
+        midnight(from),
+        midnight(to),
+        from.format("%Y-%m-%d").to_string(),
+        last_day.format("%Y-%m-%d").to_string(),
+    )
+}
+
+fn plural(n: usize, word: &str) -> String {
+    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+}
+
+fn show_details(w: &AdminDevices, st: &State, id: &str) {
+    let Some(d) = st.store.device(id) else {
+        w.set_show_details(false);
+        return;
+    };
+    let opt = |o: &Option<String>| SharedString::from(o.clone().unwrap_or_default());
+    let (wallpaper, has_wallpaper) = wallpaper(&d.id);
+    w.set_detail(DeviceDetail {
+        id: d.id.clone().into(),
+        id_text: format_id(&d.id).into(),
+        name: d.display_name().into(),
+        customer: st
+            .store
+            .customer(&d.customer_id)
+            .map(|c| c.name.clone())
+            .unwrap_or_default()
+            .into(),
+        online: st.online.contains(&d.id),
+        wallpaper,
+        has_wallpaper,
+        has_info: d.info_updated_at.is_some(),
+        os: opt(&d.os_version),
+        brand: opt(&d.brand),
+        model: opt(&d.model),
+        hostname: opt(&d.hostname),
+        username: opt(&d.username),
+        client_version: opt(&d.client_version),
+        updated: d
+            .info_updated_at
+            .map(|t| fmt_time(t, "%a %-d %b %Y, %H:%M"))
+            .unwrap_or_default()
+            .into(),
+    });
+    let sessions = st.store.sessions_of(id);
+    let rows: Vec<SessionRow> = sessions
+        .iter()
+        .map(|s| SessionRow {
+            id: s.id.clone().into(),
+            date: fmt_time(s.start, "%a %-d %b %Y").into(),
+            start: fmt_time(s.start, "%H:%M").into(),
+            end: s
+                .end
+                .map(|e| fmt_time(e, "%H:%M"))
+                .unwrap_or_else(|| "Running".to_owned())
+                .into(),
+            duration: s
+                .end
+                .map(|e| format_minutes(duration_minutes(s.start, e)))
+                .unwrap_or_default()
+                .into(),
+            note: s.note.clone().into(),
+        })
+        .collect();
+    w.set_history(ModelRc::new(VecModel::from(rows)));
+    let now = Local::now();
+    let (from, to, _, _) = period_range(0, now);
+    let month: Vec<_> = sessions
+        .iter()
+        .filter(|s| s.end.is_some() && s.start >= from && s.start < to)
+        .collect();
+    let mins: i64 = month
+        .iter()
+        .map(|s| duration_minutes(s.start, s.end.unwrap_or(s.start)))
+        .sum();
+    w.set_month_summary(
+        format!(
+            "{}: {} · {}",
+            now.format("%B %Y"),
+            plural(month.len(), "session"),
+            format_minutes(mins)
+        )
+        .into(),
+    );
+}
+
+/// Export list index 0 is "All customers"; the rest follow `store.customers()`.
+fn export_customer(st: &State, idx: i32) -> (String, String) {
+    if idx <= 0 {
+        return (String::new(), String::new());
+    }
+    st.store
+        .customers()
+        .get(idx as usize - 1)
+        .map(|c| (c.id.clone(), c.name.clone()))
+        .unwrap_or_default()
+}
+
+fn export_changed(w: &AdminDevices, st: &State) {
+    let (cid, _) = export_customer(st, w.get_export_customer_index());
+    let (from, to, _, _) = period_range(w.get_export_period_index(), Local::now());
+    let (_, sum) = export_csv(&st.store, &cid, from, to);
+    let text = if sum.sessions == 0 {
+        "No finished sessions in this period.".to_owned()
+    } else {
+        format!(
+            "{} on {} · {}",
+            plural(sum.sessions, "session"),
+            plural(sum.devices, "device"),
+            format_minutes(sum.minutes)
+        )
+    };
+    w.set_export_summary(text.into());
+    w.set_export_ok(sum.sessions > 0);
+    w.set_export_done("".into());
+}
+
+fn downloads_dir() -> PathBuf {
+    std::env::var_os("USERPROFILE")
+        .map(|h| PathBuf::from(h).join("Downloads"))
+        .filter(|p| p.is_dir())
+        .unwrap_or_else(std::env::temp_dir)
 }
 
 fn refresh(w: &AdminDevices, st: &State) {
@@ -121,6 +304,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let st = Rc::new(RefCell::new(State {
         store: Store::load(Store::default_path()),
         online: HashSet::new(),
+        last_export: None,
     }));
     let ids = Arc::new(Mutex::new(
         st.borrow().store.devices(None).into_iter().map(|d| d.id).collect::<Vec<_>>(),
@@ -193,6 +377,143 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     });
 
+    let (weak, s) = (w.as_weak(), st.clone());
+    w.on_open_details(move |id| {
+        let Some(w) = weak.upgrade() else { return };
+        let mut st = s.borrow_mut();
+        st.store = Store::load(Store::default_path());
+        show_details(&w, &st, &id);
+        w.set_show_details(true);
+    });
+
+    w.on_connect_files(|id| {
+        if let Err(e) = crate::run_me(vec!["--file-transfer", id.as_str()]) {
+            log::error!("Could not start the file transfer window for {id}: {e}");
+        }
+    });
+
+    let (weak, s) = (w.as_weak(), st.clone());
+    w.on_edit_note(move |sid| {
+        let Some(w) = weak.upgrade() else { return };
+        let st = s.borrow();
+        let id = w.get_detail().id;
+        let Some(r) = st.store.sessions_of(&id).into_iter().find(|r| r.id == sid.as_str()) else {
+            return;
+        };
+        let end = r.end.map(|e| fmt_time(e, "%H:%M")).unwrap_or_else(|| "Running".into());
+        let when = format!(
+            "{}, {} – {}",
+            fmt_time(r.start, "%a %-d %b %Y"),
+            fmt_time(r.start, "%H:%M"),
+            end
+        );
+        w.set_note_session(sid);
+        w.set_note_text(r.note.into());
+        w.set_note_when(when.into());
+        w.set_show_note(true);
+    });
+
+    let (weak, s) = (w.as_weak(), st.clone());
+    w.on_save_note(move |sid, text| {
+        let Some(w) = weak.upgrade() else { return };
+        let mut st = s.borrow_mut();
+        st.store = Store::load(Store::default_path());
+        if let Err(e) = st.store.set_note(&sid, &text) {
+            log::error!("Could not save the note: {e}");
+        }
+        w.set_show_note(false);
+        show_details(&w, &st, &w.get_detail().id);
+    });
+
+    let (weak, s, ids2) = (w.as_weak(), st.clone(), ids.clone());
+    w.on_remove_device(move |id| {
+        let Some(w) = weak.upgrade() else { return };
+        let mut st = s.borrow_mut();
+        st.store = Store::load(Store::default_path());
+        if let Err(e) = st.store.remove_device(&id) {
+            log::error!("Could not remove {id}: {e}");
+            return;
+        }
+        if let Err(e) = std::fs::remove_file(wallpaper_path(&id)) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                log::warn!("Could not delete the wallpaper of {id}: {e}");
+            }
+        }
+        ids2.lock().unwrap().retain(|x| x != id.as_str());
+        w.set_show_remove(false);
+        w.set_show_details(false);
+        refresh(&w, &st);
+    });
+
+    let (weak, s) = (w.as_weak(), st.clone());
+    w.on_open_export(move || {
+        let Some(w) = weak.upgrade() else { return };
+        let mut st = s.borrow_mut();
+        st.store = Store::load(Store::default_path());
+        let customers = st.store.customers();
+        let mut names = vec![SharedString::from("All customers")];
+        names.extend(customers.iter().map(|c| SharedString::from(c.name.as_str())));
+        w.set_export_customers(ModelRc::new(VecModel::from(names)));
+        let wanted = if w.get_show_details() {
+            st.store.device(&w.get_detail().id).map(|d| d.customer_id.clone())
+        } else {
+            Some(w.get_selected_customer().to_string())
+        };
+        let pre = customers
+            .iter()
+            .position(|c| Some(&c.id) == wanted.as_ref())
+            .map_or(0, |i| i + 1);
+        w.set_export_customer_index(pre as i32);
+        w.set_export_period_index(0);
+        export_changed(&w, &st);
+        w.set_show_export(true);
+    });
+
+    let (weak, s) = (w.as_weak(), st.clone());
+    w.on_export_changed(move || {
+        if let Some(w) = weak.upgrade() {
+            export_changed(&w, &s.borrow());
+        }
+    });
+
+    let (weak, s) = (w.as_weak(), st.clone());
+    w.on_export_now(move || {
+        let Some(w) = weak.upgrade() else { return };
+        let mut st = s.borrow_mut();
+        let (cid, name) = export_customer(&st, w.get_export_customer_index());
+        let (from, to, a, b) = period_range(w.get_export_period_index(), Local::now());
+        let (csv, _) = export_csv(&st.store, &cid, from, to);
+        let file = export_file_name(&name, &a, &b);
+        let path = downloads_dir().join(&file);
+        match std::fs::write(&path, csv) {
+            Ok(()) => {
+                w.set_export_done(format!("Saved {file} to your Downloads folder.").into());
+                st.last_export = Some(path);
+            }
+            Err(e) => {
+                log::error!("Could not write {}: {e}", path.display());
+                w.set_export_done(format!("Could not save the file: {e}").into());
+            }
+        }
+    });
+
+    let s = st.clone();
+    w.on_open_exports_folder(move || {
+        let mut cmd = std::process::Command::new("explorer");
+        match s.borrow().last_export.as_ref() {
+            Some(p) => {
+                use std::os::windows::process::CommandExt;
+                cmd.raw_arg(format!("/select,\"{}\"", p.display()));
+            }
+            None => {
+                cmd.arg(downloads_dir());
+            }
+        }
+        if let Err(e) = cmd.spawn() {
+            log::error!("Could not open Explorer: {e}");
+        }
+    });
+
     start_online_poll(ids, latest.clone());
 
     // Once a second: server status, and any new online results from the poll thread.
@@ -206,6 +527,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
         st.store = Store::load(Store::default_path());
             st.online = on;
             refresh(&w, &st);
+            if w.get_show_details() {
+                show_details(&w, &st, &w.get_detail().id);
+            }
         }
     });
 
@@ -229,5 +553,17 @@ mod tests {
         assert_eq!(t.subtitle, "Connect once to fill in details");
         assert!(t.online);
         assert_eq!(tint_index("184302557"), tint_index("184302557"));
+    }
+
+    #[test]
+    fn export_periods_cover_whole_months() {
+        let now = Local.with_ymd_and_hms(2026, 1, 15, 10, 0, 0).unwrap();
+        let (_, _, a, b) = period_range(0, now);
+        assert_eq!((a.as_str(), b.as_str()), ("2026-01-01", "2026-01-31"));
+        let (from, to, a, b) = period_range(1, now);
+        assert_eq!((a.as_str(), b.as_str()), ("2025-12-01", "2025-12-31"));
+        assert_eq!(to - from, 31 * 24 * 3600);
+        let (_, _, a, b) = period_range(2, now);
+        assert_eq!((a.as_str(), b.as_str()), ("2026-01-01", "2026-12-31"));
     }
 }

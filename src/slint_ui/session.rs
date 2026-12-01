@@ -50,6 +50,38 @@ pub fn key_name(text: &str, ctrl: bool) -> Option<String> {
     Some(named.to_owned())
 }
 
+/// Saves what the customer's PC told us (name, Windows, brand, model, wallpaper) and starts
+/// the session log entry. Shared with the file transfer window.
+pub(super) fn record_peer(id: &str, pi: &PeerInfo, session_log: &mut Option<String>) {
+    let details = crate::rustcontroll::device_info::parse(&pi.platform_additions);
+    let mut store = Store::load(Store::default_path());
+    let info = DeviceInfo {
+        hostname: pi.hostname.clone(),
+        username: pi.username.clone(),
+        os_version: if details.os.is_empty() { pi.platform.clone() } else { details.os },
+        client_version: pi.version.clone(),
+        brand: details.brand,
+        model: details.model,
+    };
+    if let Err(e) = store.update_device_info(id, &info) {
+        log::error!("Could not save device details: {e}");
+    }
+    if store.device(id).is_none() {
+        return;
+    }
+    if let Some(jpg) = details.wallpaper_jpg {
+        if let Err(e) = crate::admin_store::save_wallpaper(id, &jpg) {
+            log::error!("Could not save the wallpaper picture: {e}");
+        }
+    }
+    if session_log.is_none() {
+        match store.start_session(id, now()) {
+            Ok(s) => *session_log = Some(s.id),
+            Err(e) => log::error!("Could not save the session start: {e}"),
+        }
+    }
+}
+
 fn push_chat(w: &AdminSession, mine: bool, text: String) {
     let model = w.get_messages();
     if let Some(m) = model.as_any().downcast_ref::<VecModel<ChatMsg>>() {
@@ -131,25 +163,7 @@ impl InvokeUiSession for SlintSessionHandler {
 
     fn set_peer_info(&self, pi: &PeerInfo) {
         let id = self.peer_id.lock().unwrap().clone();
-        let mut store = Store::load(Store::default_path());
-        let info = DeviceInfo {
-            hostname: pi.hostname.clone(),
-            username: pi.username.clone(),
-            os_version: pi.platform.clone(),
-            client_version: pi.version.clone(),
-            ..Default::default()
-        };
-        if let Err(e) = store.update_device_info(&id, &info) {
-            log::error!("Could not save device details: {e}");
-        }
-        let mut shared = self.shared.lock().unwrap();
-        if shared.session_log.is_none() && store.device(&id).is_some() {
-            match store.start_session(&id, now()) {
-                Ok(s) => shared.session_log = Some(s.id),
-                Err(e) => log::error!("Could not save the session start: {e}"),
-            }
-        }
-        drop(shared);
+        record_peer(&id, pi, &mut self.shared.lock().unwrap().session_log);
         let name = pi.hostname.clone();
         self.ui(move |w| {
             w.set_peer_name(name.into());
