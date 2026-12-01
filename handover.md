@@ -292,6 +292,7 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - ✅ **RustControll app logo (user's pick, 1 Dec 2026):** "icon 3", a solid purple shield with a white PC screen holding an app window and a yellow mouse pointer below it. It was drawn from scratch after the user shared a reference line icon. Earlier rounds (mouse + lightning tiles, rusted shield) were not chosen; their drafts are in `res/brand/concepts/`.
   - Files: `res/brand/app-icon.svg` / `.png` (512 px, transparent) and `res/brand/app-logo.svg` / `.png` (icon + "RustControll" wordmark).
   - Used as the program and tray icon (`tools/make-icons.ps1` now reads `app-icon.png`), at the top of the client Home screen, at the top of the admin sidebar (with the name), and in the website/PDF header ("RustControll · Remote support by Controll IT Services").
+  - ⚠️ The root `.gitignore` ignores all `*png` and `*svg` (an upstream rule). New brand or website images need `git add -f`.
   - The Controll company logo (`res/brand/logo.png`) is no longer shown in the apps. It stays in the repo as the company asset.
 - ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
 
