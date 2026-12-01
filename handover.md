@@ -274,7 +274,12 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - ✅ **Signing tool** `tools/release-sign` (standalone crate, ed25519-dalek). The key was made on 1 Dec 2026: **secret at `D:\Tools\rc-signing\update-key.secret` (outside the repo — the user should back it up; losing it means old apps can't verify new releases)**. The public key is in `update.rs`.
 - ✅ 24 unit tests pass (including the version compare and signature checks). Both builds are clean.
 - ✅ **Live:** the admin About box reached GitHub and said "You have the latest version." (no releases yet). The client Help panel opens and reads correctly.
-- ❌ **Not yet tested:** a full update round trip. That needs a real public release (for example v0.5.1) on GitHub; the user's go-ahead is needed to publish one.
+- ✅ **Full update round trip passed** (user approved a public test release):
+  - Published https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.5.1 (marked "test, not for customers").
+  - The 0.5.0 copies in `D:\Tools\rc-update-test\{admin,client}` found it within 15 s. The admin showed "· Version 0.5.1 is ready"; the client showed the update card.
+  - Update now: the old process exited, the exe was swapped (SHA-256 matched the release), and the new process started by itself. The admin About box then said "RustControll Admin 0.5.1 · You have the latest version."
+  - The client swap and restart also passed, and its update card was gone afterwards.
+  - Build files for the release are in `D:\Tools\rc-release-0.5.1\`.
 
 **How to make a release (manual, Actions are off)**
 1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`--features slint`) and copy its `target\release\rustdesk.exe` somewhere. Then build the admin (`--features admin`).
