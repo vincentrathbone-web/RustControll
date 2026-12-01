@@ -308,6 +308,13 @@ strip = true
 #opt-level = 'z' # only have smaller size after strip
 rpath = true
 
+# RustControll: release quality on all CPU cores (thin LTO), for faster local builds.
+# cargo build --profile release-fast ... -> target\release-fast\rustdesk.exe
+[profile.release-fast]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+
 [profile.dev]
 debug = 1
 

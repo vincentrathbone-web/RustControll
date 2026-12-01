@@ -180,17 +180,32 @@ export component ClientHome inherits Window {
             }
         }
 
-        Text {
-            text: "How does this work?";
-            font-size: 13px;
-            color: Theme.accent;
-            horizontal-alignment: center;
-            accessible-role: button;
-            accessible-label: "How does this work?";
-            accessible-action-default => { root.show-help = true; }
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.show-help = true; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 18px;
+            Text {
+                text: "How does this work?";
+                font-size: 13px;
+                color: Theme.accent;
+                accessible-role: button;
+                accessible-label: "How does this work?";
+                accessible-action-default => { root.show-help = true; }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.show-help = true; }
+                }
+            }
+            if root.can-install: Text {
+                text: "Install on this PC";
+                font-size: 13px;
+                color: Theme.accent;
+                accessible-role: button;
+                accessible-label: "Install on this PC";
+                accessible-action-default => { root.show-install = true; }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.show-install = true; }
+                }
             }
         }
 
@@ -214,6 +229,63 @@ export component ClientHome inherits Window {
     in property <string> update-status: "";
     in property <bool> update-busy: false;
     callback update-now();
+
+    // ---------- Install on this PC ----------
+    in property <bool> can-install: false;
+    in property <string> install-status: "";
+    in property <bool> install-busy: false;
+    in-out property <bool> show-install: false;
+    callback install();
+    if root.show-install: Rectangle {
+        background: #00000059;
+        TouchArea { clicked => { if !root.install-busy { root.show-install = false; } } }
+        Card {
+            x: 16px;
+            width: parent.width - 32px;
+            height: inst.preferred-height;
+            y: (parent.height - self.height) / 2;
+            TouchArea { }
+            inst := VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+                Text { text: "Install on this PC?"; font-size: 17px; font-weight: 600; color: Theme.text; }
+                Text {
+                    text: root.app-name + " will start with Windows, so " + root.company + " can help you after a restart or with admin prompts. You still decide: every connection needs your Accept.";
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Theme.text;
+                }
+                Text {
+                    text: "Windows will ask for permission to make changes. Press Yes.";
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    color: Theme.muted;
+                }
+                if root.install-status != "": Text {
+                    text: root.install-status;
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button {
+                        text: "Cancel";
+                        enabled: !root.install-busy;
+                        clicked => { root.show-install = false; }
+                    }
+                    Button {
+                        text: root.install-busy ? "Installing…" : "Install";
+                        primary: true;
+                        enabled: !root.install-busy;
+                        clicked => { root.install(); }
+                    }
+                }
+            }
+        }
+    }
 
     // ---------- Help panel (same steps as the PDF and the website guide) ----------
     in-out property <bool> show-help: false;

@@ -112,8 +112,20 @@ fn read_details() -> serde_json::Map<String, serde_json::Value> {
 #[cfg(windows)]
 fn wallpaper_thumb() -> hbb_common::ResultType<String> {
     use hbb_common::anyhow::anyhow;
-    let mut path = wallpaper::get().map_err(|e| anyhow!(e.to_string()))?;
-    if path.is_empty() || !std::path::Path::new(&path).exists() {
+    // As a service we run as SYSTEM, whose own wallpaper setting is not the customer's: use the
+    // copy Windows keeps in the signed-in user's profile.
+    let mut path = if crate::platform::is_root() {
+        crate::platform::get_active_user_home()
+            .map(|home| {
+                home.join("AppData\\Roaming\\Microsoft\\Windows\\Themes\\TranscodedWallpaper")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .ok_or_else(|| anyhow!("no signed-in user"))?
+    } else {
+        wallpaper::get().map_err(|e| anyhow!(e.to_string()))?
+    };
+    if !crate::platform::is_root() && (path.is_empty() || !std::path::Path::new(&path).exists()) {
         // Slideshows and some themes only leave Windows' own copy.
         path = format!(
             "{}\\Microsoft\\Windows\\Themes\\TranscodedWallpaper",

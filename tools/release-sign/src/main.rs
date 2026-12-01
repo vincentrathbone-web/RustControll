@@ -4,7 +4,7 @@
 //!     Makes a new key. Keep the secret file safe and out of the repo; put the printed
 //!     public key into UPDATE_PUB_KEY in src/rustcontroll/update.rs.
 //! release-sign sign <secret-file> <version> <client.exe> <admin.exe> <out-dir> [notes]
-//!     Copies both exes into <out-dir> under their release names and writes update.json
+//!     Copies both exes into <out-dir> as RustControll.exe and RustControllAdmin.exe, writes update.json
 //!     and update.json.sig there. Upload all four files to the GitHub release.
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -54,8 +54,8 @@ fn main() {
                 fs::copy(src, &dest).unwrap_or_else(|e| die(&format!("Cannot copy {src}: {e}")));
                 serde_json::json!({ "name": name, "sha256": sha256_hex(&dest) })
             };
-            let client = entry(&args[3], format!("RustControll-{version}.exe"));
-            let admin = entry(&args[4], format!("RustControll-Admin-{version}.exe"));
+            let client = entry(&args[3], "RustControll.exe".to_owned());
+            let admin = entry(&args[4], "RustControllAdmin.exe".to_owned());
             let manifest = serde_json::json!({
                 "version": version,
                 "client": client,

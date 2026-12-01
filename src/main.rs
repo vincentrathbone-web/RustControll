@@ -21,6 +21,10 @@ fn main() -> std::process::ExitCode {
     // RustControll: brand name and our own server, before the service control reads them.
     rustcontroll::apply();
     #[cfg(windows)]
+    if let Some(exit_code) = rustcontroll::install::stage(&std::env::args().skip(1).collect::<Vec<_>>()) {
+        return exit_code;
+    }
+    #[cfg(windows)]
     if let Some(exit_code) = platform::handle_service_control() {
         return exit_code;
     }

@@ -25,7 +25,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 ## Plan (next steps, in order)
 
 1. **Second-PC test** (a second PC or VM): mouse, keyboard, wheel, Ctrl+letter shortcuts, Restart, and a real two-PC session. Also try "Open the folder" and Remove device.
-2. **Packaging:** exe names (`RustControll.exe`, `RustControll Admin.exe`), branded MSI and a portable quick-support exe, service mode, and the wallpaper under SYSTEM.
+2. **Packaging (in progress, see "Packaging" below).** User's choices (2 Dec 2026, don't re-ask): built-in installer exe **and** an unsigned side-loadable MSIX (no MSI); installed client runs as a Windows service; names `RustControll.exe` and `RustControllAdmin.exe`.
 3. **First branded release** (0.5.2 or later), replacing the v0.5.1 test release as "Latest".
 4. **File transfer and session extras:** delete, rename, multi-select; multi-monitor switching; clipboard.
 5. **Website:** choose a host and put `website/` live.
@@ -322,6 +322,16 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
   - ⚠️ The root `.gitignore` ignores all `*png` and `*svg` (an upstream rule). New brand or website images need `git add -f`.
   - The Controll company logo (`res/brand/logo.png`) is no longer shown in the apps. It stays in the repo as the company asset.
 - ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
+
+### Packaging (2 Dec 2026, in progress: written, NOT live-tested)
+
+- Client installer: "Install on this PC" on Home (`src/slint_ui/install_ui.rs`, `src/rustcontroll/install.rs`) uses RustDesk's `--silent-install`. `stage()` (hook in `src/main.rs`) first copies the exe alone to `%TEMP%\RustControll-install`, because RustDesk's installer copies the whole folder it runs from. The admin app can't install (`disable-installation`).
+- Updates: an installed copy updates through the elevated installer (`update.rs`); an MSIX copy skips the update check. Wallpaper under SYSTEM reads the signed-in user's `TranscodedWallpaper` (`device_info.rs`). `tools/release-sign` uses stable names.
+- MSIX: `tools/make-msix.ps1`. The pack step works, but a normal user's install fails with 0x80073D2B. Microsoft: Windows 11, admin PowerShell with `-AllowUnsigned`, for testing only. The admin install is not tried yet.
+- Build profile `release-fast` in `Cargo.toml` (thin LTO, 16 codegen units): `cargo build --profile release-fast --features slint` gives `target\release-fast\rustdesk.exe`. Client, first build: 10 min 49 s, 54.7 MB (Full: 13 min 58 s, 48.1 MB). Full stays for customer releases.
+- The client compiles with these changes. The admin build was interrupted, and the new unit test has not been run. **Next:** build the admin, run the tests, then live-test install, service, update, uninstall and the MSIX (the user approves the UAC prompts).
+- Defender exclusions (user approved): `D:\VS Code\RustControll\target`, `D:\Dev\toolshed\cargo\registry` and `...\git`.
+- Disk clean-up (2 Dec 2026, user approved): deleted `target\release`, vcpkg `downloads`/`buildtrees`/`packages` (kept `installed`), and the old test copies `rc-update-test`, `rc-admin`, `msix-test`, `sciter`, `rc-client\rustdesk.exe`. D: went from 6.6 to 24.7 GB free. Still large: `tools\slint-snapshot\target` (7.3 GB, kept by choice) and the shared `D:\Dev\toolshed` (left alone by choice). The next Full release build starts from scratch.
 
 ### Docs audit (1 Dec 2026)
 

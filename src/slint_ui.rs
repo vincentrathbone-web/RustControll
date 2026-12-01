@@ -12,6 +12,8 @@ use hbb_common::log;
 slint::include_modules!();
 
 mod cm;
+#[cfg(windows)]
+mod install_ui;
 mod updates;
 #[cfg(feature = "admin")]
 mod admin;
@@ -124,6 +126,9 @@ fn run_home() -> Result<(), slint::PlatformError> {
         }
     });
     window.on_new_code(|| crate::ui_interface::update_temporary_password());
+
+    #[cfg(windows)]
+    install_ui::wire(&window);
 
     // Poll the engine once a second, like the Sciter/Flutter screens do.
     let weak = window.as_weak();

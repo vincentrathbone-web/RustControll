@@ -10,6 +10,8 @@
 use hbb_common::config;
 
 pub mod device_info;
+#[cfg(windows)]
+pub mod install;
 pub mod update;
 
 /// RustControll's own version, used for releases and the update check (RustDesk's is `crate::VERSION`).
@@ -95,6 +97,14 @@ pub fn apply() {
     let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
     for (k, v) in builtin_settings() {
         builtin.insert(k.to_owned(), v.to_owned());
+    }
+    drop(builtin);
+    // The admin app is never installed: it only runs from its own folder.
+    if cfg!(any(feature = "admin", feature = "admin-test")) {
+        config::HARD_SETTINGS
+            .write()
+            .unwrap()
+            .insert("disable-installation".to_owned(), "Y".to_owned());
     }
 }
 

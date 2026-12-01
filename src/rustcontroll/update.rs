@@ -89,6 +89,11 @@ fn get(c: &reqwest::blocking::Client, url: &str) -> ResultType<Vec<u8>> {
 
 /// Asks GitHub for the latest release. Ok(None) = up to date (or no release yet).
 pub fn check(current: &str, admin: bool) -> ResultType<Option<Available>> {
+    // An MSIX copy is read-only; it is updated by installing a newer package.
+    #[cfg(windows)]
+    if crate::rustcontroll::install::is_packaged() {
+        return Ok(None);
+    }
     let c = client()?;
     let r = c
         .get(format!("https://api.github.com/repos/{REPO}/releases/latest"))
@@ -145,6 +150,14 @@ pub fn download_and_install(a: &Available) -> ResultType<()> {
     std::fs::create_dir_all(&dir)?;
     let new = dir.join(&a.name);
     std::fs::write(&new, &data)?;
+    // Program Files needs admin rights and the service holds the exe: let the installer upgrade.
+    if crate::rustcontroll::install::is_installed_copy() {
+        if !crate::rustcontroll::install::start_elevated(&new)? {
+            bail!("Windows did not allow the update to install");
+        }
+        log::info!("Update {} handed to the installer", a.version);
+        return Ok(());
+    }
     let script = dir.join("install.cmd");
     std::fs::write(
         &script,
