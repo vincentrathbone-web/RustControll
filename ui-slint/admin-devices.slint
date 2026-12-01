@@ -2,7 +2,7 @@
 // Matches the "Admin · Devices" and "Add device" screens on the design canvas and
 // prototype/src/admin/DevicesScreen.tsx + dialogs.tsx.
 
-import { Button, LineEdit, ComboBox, ScrollView, ListView, TextEdit } from "std-widgets.slint";
+import { Button, LineEdit, ComboBox, ScrollView, ListView, TextEdit, AboutSlint } from "std-widgets.slint";
 import { Theme, Card, Label, BigButton } from "theme.slint";
 
 export struct DeviceTile {
@@ -267,6 +267,15 @@ export component AdminDevices inherits Window {
     callback export-now();
     callback open-exports-folder();
 
+    // ---------- About + updates (R5) ----------
+    in property <string> version: "";
+    in-out property <bool> show-about: false;
+    in property <string> update-version: "";   // "" = no newer release found
+    in property <string> update-status: "";
+    in property <bool> update-busy: false;
+    callback check-updates();
+    callback update-now();
+
     title: company + " Support";
     preferred-width: 1280px;
     preferred-height: 800px;
@@ -412,6 +421,14 @@ export component AdminDevices inherits Window {
                 }
                 Rectangle { }
                 Text { text: "Double-click a device to connect · Details shows history and notes"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+                if root.update-version != "": VerticalLayout {
+                    alignment: center;
+                    LinkText { font-size: 12px; text: "· Version " + root.update-version + " is ready"; clicked => { root.show-about = true; } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    LinkText { font-size: 12px; text: "· About"; clicked => { root.show-about = true; } }
+                }
             }
         }
     }
@@ -713,6 +730,53 @@ export component AdminDevices inherits Window {
             alignment: end;
             BigButton { width: 110px; text: "Cancel"; clicked => { root.show-new-customer = false; } }
             BigButton { width: 130px; text: "Add"; primary: true; clicked => { root.add-customer(root.new-customer-name); } }
+        }
+    }
+
+    // ---------- About ----------
+    if root.show-about: DialogFrame {
+        title: "About";
+        close => { root.show-about = false; }
+        Text { text: root.app-name + " " + root.version; font-size: 15px; font-weight: 600; color: Theme.text; }
+        HorizontalLayout {
+            spacing: 12px;
+            Text {
+                text: root.update-status;
+                wrap: word-wrap;
+                font-size: 13px;
+                color: Theme.muted;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if root.update-version == "": BigButton {
+                width: 170px;
+                text: root.update-busy ? "Checking…" : "Check for updates";
+                clicked => { if !root.update-busy { root.check-updates(); } }
+            }
+            if root.update-version != "": BigButton {
+                width: 170px;
+                primary: true;
+                text: root.update-busy ? "Downloading…" : "Update now";
+                clicked => { if !root.update-busy { root.update-now(); } }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        Text {
+            wrap: word-wrap;
+            font-size: 13px;
+            color: Theme.text;
+            text: root.app-name + " is built on RustDesk (github.com/rustdesk/rustdesk), © Purslane Ltd and contributors, licensed under the GNU AGPL v3. The source code of this app is available at github.com/vincentrathbone-web/RustControll.";
+        }
+        Text {
+            wrap: word-wrap;
+            font-size: 13px;
+            color: Theme.text;
+            text: "The screens are made with Slint, used under the GNU GPL v3.";
+        }
+        AboutSlint { height: 120px; }
+        HorizontalLayout {
+            alignment: end;
+            BigButton { width: 110px; text: "Close"; clicked => { root.show-about = false; } }
         }
     }
 }

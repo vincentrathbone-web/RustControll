@@ -2,7 +2,7 @@
 //! Double-clicking a tile starts a remote session in its own process (`--connect <id>`).
 
 use super::{
-    format_id, initial, AdminDevices, CustomerGroup, CustomerItem, DeviceDetail, DeviceTile,
+    format_id, initial, updates, AdminDevices, CustomerGroup, CustomerItem, DeviceDetail, DeviceTile,
     SessionRow,
 };
 use crate::admin_store::{
@@ -226,6 +226,31 @@ fn export_changed(w: &AdminDevices, st: &State) {
     w.set_export_summary(text.into());
     w.set_export_ok(sum.sessions > 0);
     w.set_export_done("".into());
+}
+
+fn start_update_check(w: &AdminDevices, pending: &updates::Pending) {
+    w.set_update_busy(true);
+    let (weak, p) = (w.as_weak(), pending.clone());
+    updates::check(true, move |r| {
+        let (version, text) = match r {
+            Ok(Some(a)) => {
+                let t = format!(
+                    "Version {} is ready. Close any open session windows before you update.",
+                    a.version
+                );
+                let v = a.version.clone();
+                *p.lock().unwrap() = Some(a);
+                (v, t)
+            }
+            Ok(None) => (String::new(), "You have the latest version.".to_owned()),
+            Err(e) => (String::new(), format!("Could not check for updates: {e}")),
+        };
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            w.set_update_busy(false);
+            w.set_update_version(version.into());
+            w.set_update_status(text.into());
+        });
+    });
 }
 
 fn downloads_dir() -> PathBuf {
@@ -512,6 +537,31 @@ pub fn run() -> Result<(), slint::PlatformError> {
         if let Err(e) = cmd.spawn() {
             log::error!("Could not open Explorer: {e}");
         }
+    });
+
+    w.set_version(crate::rustcontroll::VERSION.into());
+    let pending = updates::Pending::default();
+    start_update_check(&w, &pending);
+
+    let (weak, p) = (w.as_weak(), pending.clone());
+    w.on_check_updates(move || {
+        if let Some(w) = weak.upgrade() {
+            start_update_check(&w, &p);
+        }
+    });
+
+    let weak = w.as_weak();
+    w.on_update_now(move || {
+        let Some(w) = weak.upgrade() else { return };
+        let Some(a) = pending.lock().unwrap().clone() else { return };
+        w.set_update_busy(true);
+        let weak = w.as_weak();
+        updates::install(a, move |e| {
+            let _ = weak.upgrade_in_event_loop(move |w| {
+                w.set_update_busy(false);
+                w.set_update_status(e.into());
+            });
+        });
     });
 
     start_online_poll(ids, latest.clone());

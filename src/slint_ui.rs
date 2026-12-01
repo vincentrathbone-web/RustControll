@@ -12,6 +12,7 @@ use hbb_common::log;
 slint::include_modules!();
 
 mod cm;
+mod updates;
 #[cfg(feature = "admin")]
 mod admin;
 #[cfg(feature = "admin")]
@@ -84,7 +85,34 @@ fn run_home() -> Result<(), slint::PlatformError> {
 
     let window = ClientHome::new()?;
     window.set_app_name(crate::common::get_app_name().into());
-    window.set_version(crate::VERSION.into());
+    window.set_version(crate::rustcontroll::VERSION.into());
+
+    // Look for a newer release once at start; customers only see a card if one exists.
+    let pending = updates::Pending::default();
+    let (weak, p) = (window.as_weak(), pending.clone());
+    updates::check(false, move |r| {
+        let Ok(Some(a)) = r else { return };
+        let text = updates::ready_text(&a);
+        let version = a.version.clone();
+        *p.lock().unwrap() = Some(a);
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            w.set_update_status(text.into());
+            w.set_update_version(version.into());
+        });
+    });
+    let weak = window.as_weak();
+    window.on_update_now(move || {
+        let Some(w) = weak.upgrade() else { return };
+        let Some(a) = pending.lock().unwrap().clone() else { return };
+        w.set_update_busy(true);
+        let weak = w.as_weak();
+        updates::install(a, move |e| {
+            let _ = weak.upgrade_in_event_loop(move |w| {
+                w.set_update_busy(false);
+                w.set_update_status(e.into());
+            });
+        });
+    });
 
     let weak = window.as_weak();
     window.on_copy_id(move || {

@@ -25,7 +25,7 @@ export component ClientHome inherits Window {
 
     title: app-name;
     preferred-width: 420px;
-    preferred-height: 600px;
+    preferred-height: 640px;
     min-width: 360px;
     min-height: 520px;
     background: Theme.bg;
@@ -161,6 +161,43 @@ export component ClientHome inherits Window {
 
         Rectangle { vertical-stretch: 1; }
 
+        if root.update-version != "": Card {
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text {
+                    text: root.update-busy ? "Downloading the new version…" : root.update-status;
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Update";
+                        enabled: !root.update-busy;
+                        clicked => { root.update-now(); }
+                    }
+                }
+            }
+        }
+
+        Text {
+            text: "How does this work?";
+            font-size: 13px;
+            color: Theme.accent;
+            horizontal-alignment: center;
+            accessible-role: button;
+            accessible-label: "How does this work?";
+            accessible-action-default => { root.show-help = true; }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.show-help = true; }
+            }
+        }
+
         Text {
             text: root.app-name + " " + root.version + " · Powered by RustDesk · Credits";
             font-size: 11px;
@@ -172,6 +209,63 @@ export component ClientHome inherits Window {
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => { root.show-credits = true; }
+            }
+        }
+    }
+
+    // ---------- Updates (R5) ----------
+    in property <string> update-version: "";   // "" = no newer release found
+    in property <string> update-status: "";
+    in property <bool> update-busy: false;
+    callback update-now();
+
+    // ---------- Help panel (same steps as the PDF and the website guide) ----------
+    in-out property <bool> show-help: false;
+    if root.show-help: Rectangle {
+        background: #00000059;
+        TouchArea { clicked => { root.show-help = false; } }
+        Card {
+            x: 16px;
+            width: parent.width - 32px;
+            height: min(help.preferred-height, parent.height - 32px);
+            y: (parent.height - self.height) / 2;
+            TouchArea { }  // clicks inside the card don't close it
+            help := VerticalLayout {
+                padding: 18px;
+                spacing: 8px;
+                Text { text: "Getting help"; font-size: 17px; font-weight: 600; color: Theme.text; }
+                for step[i] in [
+                    { t: "Call us", d: "Phone " + root.company + " on " + root.phone + "." },
+                    { t: "Read out your ID", d: "It's the 9-digit number under YOUR ID. We may also ask for the check code." },
+                    { t: "Press Accept", d: "A window asks if you want to let us in. Check that the name is right, then press Accept." },
+                    { t: "Watch or chat", d: "While we help, a small window shows we're connected. You can chat with us there." },
+                    { t: "End any time", d: "Press Disconnect, or just close the app." },
+                ]: HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        width: 22px;
+                        height: 22px;
+                        border-radius: 11px;
+                        background: Theme.accent;
+                        Text { text: i + 1; color: white; font-size: 12px; font-weight: 700; }
+                    }
+                    VerticalLayout {
+                        spacing: 1px;
+                        Text { text: step.t; font-size: 13px; font-weight: 600; color: Theme.text; }
+                        Text { text: step.d; wrap: word-wrap; font-size: 12px; color: Theme.muted; }
+                    }
+                }
+                Text {
+                    text: "Nobody can see your screen unless you press Accept. Never accept a connection from someone you didn't call.";
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    Button { text: "Close"; clicked => { root.show-help = false; } }
+                }
             }
         }
     }

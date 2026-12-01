@@ -33,7 +33,7 @@ impl slint::platform::Platform for P {
 }
 
 const W: u32 = 420;
-const H: u32 = 600;
+const H: u32 = 640;
 
 fn save(win: &MinimalSoftwareWindow, path: &std::path::Path) {
     save_sized(win, path, W, H);
@@ -89,6 +89,14 @@ fn main() {
     save(&win, &out.join("slint-client-home.png"));
     home.set_show_credits(true);
     save(&win, &out.join("slint-client-credits.png"));
+    home.set_show_credits(false);
+    home.set_phone("021 555 0100".into());
+    home.set_show_help(true);
+    save(&win, &out.join("slint-client-help.png"));
+    home.set_show_help(false);
+    home.set_update_version("0.6.0".into());
+    home.set_update_status("Version 0.6.0 is ready to install.".into());
+    save(&win, &out.join("slint-client-update.png"));
     home.hide().unwrap();
     drop(home);
 
@@ -214,6 +222,12 @@ fn main() {
     save_sized(&win, &out.join("slint-admin-export.png"), 1280, 800);
     admin.set_show_export(false);
     admin.set_show_details(false);
+    admin.set_version("0.5.0".into());
+    admin.set_update_version("0.6.0".into());
+    admin.set_update_status("Version 0.6.0 is ready. Your sessions will close while it installs.".into());
+    admin.set_show_about(true);
+    save_sized(&win, &out.join("slint-admin-about.png"), 1280, 800);
+    admin.set_show_about(false);
 
     admin.set_show_add(false);
     admin.set_groups(ModelRc::new(VecModel::<CustomerGroup>::default()));

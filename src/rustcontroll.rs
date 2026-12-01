@@ -10,6 +10,10 @@
 use hbb_common::config;
 
 pub mod device_info;
+pub mod update;
+
+/// RustControll's own version, used for releases and the update check (RustDesk's is `crate::VERSION`).
+pub const VERSION: &str = "0.5.0";
 
 /// Shown in window titles and used for the config folder (`%APPDATA%\RustControll`).
 #[cfg(not(any(feature = "admin", feature = "admin-test")))]

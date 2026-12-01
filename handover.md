@@ -30,6 +30,10 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
   - Shows the logo, phone, email, website, ID and one-time code.
   - Asks for Accept on every connection, with switches for mouse/keyboard, files and clipboard.
   - Connected view has chat and a Disconnect button.
+- **R5 decisions (1 Dec 2026)**
+  - Customer help guide in three places: inside the client app, as a PDF, and on a website where the final product will be hosted (hosting place still to be chosen).
+  - Updates: manual releases. The user uploads builds to GitHub Releases by hand; the apps check for a newer release and update only after asking. Releases are checked with our own Ed25519 key (not a paid certificate).
+  - No code signing certificate: ship unsigned (SmartScreen warns on first run).
 - **Later (v2):** unattended access (customer opt-in) and a "Request help" button.
 - **Not wanted:** sync via VDS, session recording, remote terminal, file transfer log, app lock.
 
@@ -255,6 +259,27 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - Export wrote `sessions-Test-Customer-2026-12-01-to-2026-12-31.csv` with the right rows and the note. The test file was deleted afterwards.
 - ⚠️ **Live-test gotcha:** start the **admin first, then the client**. Both copies have the same ID on one PC, and whichever starts last answers the call. If the admin starts last, it answers itself and the session times out (os error 10053).
 - Not tested live: "Open the folder" (it opens Explorer on the user's screen).
+
+### R5 progress (1 Dec 2026)
+
+- ✅ **Own version number:** `crate::rustcontroll::VERSION` = "0.5.0". Both apps show it, and the update check compares against it. RustDesk's own `crate::VERSION` (1.5.3) is untouched.
+- ✅ **Admin About box:** opened from "· About" in the status bar. Shows the version, the update status with Check for updates / Update now, the AGPL credits with the source link, and the Slint notice. A "· Version X is ready" link appears in the status bar when a newer release exists.
+- ✅ **Client help:** a "How does this work?" link opens a 5-step help panel. When a newer release exists, an update card appears above it with an Update button.
+- ✅ **Website** (`website/`): `index.html` (download page linking to the latest GitHub release), `help.html` (the customer guide), and `help.pdf` (the same page printed to one A4 page by headless Edge; the command is in `website/README.md`). Uses the same placeholders as the apps: `[YOUR COMPANY]`, `[PHONE]`, `[EMAIL]`, `[WEBSITE]`.
+- ✅ **Update check** (`src/rustcontroll/update.rs`, UI glue `src/slint_ui/updates.rs`):
+  - Reads `api.github.com/repos/vincentrathbone-web/RustControll/releases/latest`.
+  - Needs `update.json` plus `update.json.sig` (Ed25519) in the release, checked against `UPDATE_PUB_KEY`. A newer version shows the offer; nothing installs without a click.
+  - Update downloads the exe, checks its SHA-256, writes `%TEMP%\RustControll-update\install.cmd`, and exits. The script retries the copy for up to 2 minutes (until every window of the old exe has closed), then starts the new exe.
+  - Upstream RustDesk's updater is left alone. It is tied to RustDesk's server and is off for custom clients.
+- ✅ **Signing tool** `tools/release-sign` (standalone crate, ed25519-dalek). The key was made on 1 Dec 2026: **secret at `D:\Tools\rc-signing\update-key.secret` (outside the repo — the user should back it up; losing it means old apps can't verify new releases)**. The public key is in `update.rs`.
+- ✅ 24 unit tests pass (including the version compare and signature checks). Both builds are clean.
+- ✅ **Live:** the admin About box reached GitHub and said "You have the latest version." (no releases yet). The client Help panel opens and reads correctly.
+- ❌ **Not yet tested:** a full update round trip. That needs a real public release (for example v0.5.1) on GitHub; the user's go-ahead is needed to publish one.
+
+**How to make a release (manual, Actions are off)**
+1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`--features slint`) and copy its `target\release\rustdesk.exe` somewhere. Then build the admin (`--features admin`).
+2. `tools\release-sign\target\release\release-sign.exe sign D:\Tools\rc-signing\update-key.secret <version> <client.exe> <admin.exe> <out-dir> "<notes>"`
+3. Create a GitHub release tagged `v<version>` and upload all four files from `<out-dir>` (two exes, `update.json`, `update.json.sig`).
 - **Known limits:** the wallpaper cannot be read when the client runs as SYSTEM (MSI service, R5). Running sessions show "Running" and are left out of the export until they end.
 
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
