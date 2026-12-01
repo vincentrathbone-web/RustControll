@@ -1,7 +1,7 @@
 // RustControll client app: Home screen (first Slint window, R0).
 // Matches the "Client · Home" screen on the design canvas and prototype/src/client/App.tsx.
 
-import { Button } from "std-widgets.slint";
+import { Button, AboutSlint } from "std-widgets.slint";
 import { Theme, Card, Label } from "theme.slint";
 
 export component ClientHome inherits Window {
@@ -118,7 +118,9 @@ export component ClientHome inherits Window {
             VerticalLayout {
                 padding: 16px;
                 spacing: 6px;
-                Label { text: "ONE-TIME CODE"; }
+                // A check code only: the customer can read it out so they know it's really us.
+                // It never unlocks anything (approve-mode = click, see src/rustcontroll.rs).
+                Label { text: "CHECK CODE"; }
                 HorizontalLayout {
                     spacing: 8px;
                     Text {
@@ -139,7 +141,7 @@ export component ClientHome inherits Window {
         }
 
         Text {
-            text: "Give your ID to " + root.company + " when they ask. You will be asked to accept before anyone can see your screen.";
+            text: "Give your ID to " + root.company + " when they ask. They may also ask for the check code. You will be asked to accept before anyone can see your screen.";
             wrap: word-wrap;
             font-size: 13px;
             color: Theme.muted;
@@ -160,10 +162,52 @@ export component ClientHome inherits Window {
         Rectangle { vertical-stretch: 1; }
 
         Text {
-            text: root.app-name + " " + root.version + " · Powered by RustDesk";
+            text: root.app-name + " " + root.version + " · Powered by RustDesk · Credits";
             font-size: 11px;
             color: Theme.muted;
             horizontal-alignment: center;
+            accessible-role: button;
+            accessible-label: "Credits";
+            accessible-action-default => { root.show-credits = true; }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.show-credits = true; }
+            }
+        }
+    }
+
+    // ---------- Credits panel (open-source notices) ----------
+    in-out property <bool> show-credits: false;
+    if root.show-credits: Rectangle {
+        background: #00000059;
+        TouchArea { clicked => { root.show-credits = false; } }
+        Card {
+            x: 20px;
+            width: parent.width - 40px;
+            height: credits.preferred-height;
+            y: (parent.height - self.height) / 2;
+            credits := VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Text { text: "Credits"; font-size: 17px; font-weight: 600; color: Theme.text; }
+                Text {
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Theme.text;
+                    text: root.app-name + " is built on RustDesk (github.com/rustdesk/rustdesk), © Purslane Ltd and contributors, licensed under the GNU AGPL v3. The source code of this app is available at github.com/vincentrathbone-web/RustControll.";
+                }
+                Text {
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Theme.text;
+                    text: "The screens are made with Slint, used under the GNU GPL v3.";
+                }
+                AboutSlint { height: 120px; }
+                HorizontalLayout {
+                    alignment: end;
+                    Button { text: "Close"; clicked => { root.show-credits = false; } }
+                }
+            }
         }
     }
 }

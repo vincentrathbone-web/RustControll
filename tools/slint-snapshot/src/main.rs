@@ -63,6 +63,8 @@ fn main() {
     home.set_version("1.4.4".into());
     home.show().unwrap();
     save(&win, &out.join("slint-client-home.png"));
+    home.set_show_credits(true);
+    save(&win, &out.join("slint-client-credits.png"));
     home.hide().unwrap();
     drop(home);
 

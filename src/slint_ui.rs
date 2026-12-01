@@ -46,6 +46,11 @@ pub fn format_id(id: &str) -> String {
 }
 
 pub fn start(args: &mut [String]) {
+    if crate::rustcontroll::is_outgoing(args) {
+        // The client app is receive-only: it never connects out to another computer.
+        log::warn!("Refused outgoing connection request (client app is receive-only): {args:?}");
+        return;
+    }
     let result = match args.first().map(|s| s.as_str()) {
         None => run_home(),
         Some("--cm") => cm::run(),

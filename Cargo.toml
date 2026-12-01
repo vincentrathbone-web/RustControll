@@ -48,6 +48,11 @@ unix-file-copy-paste = [
 screencapturekit = ["cpal/screencapturekit"]
 # RustControll: Slint (Cupertino) screens instead of Sciter. See src/slint_ui.rs and ui-slint/.
 slint = ["dep:slint", "dep:slint-build"]
+# TEST ONLY, never ship: a separate "RustControll Admin Test" copy (own config folder and ID) that
+# may connect OUT, using the stock Sciter remote window. Used to test the client's Accept window
+# on one PC. Build: cargo build --release --features slint,admin-test, then copy rustdesk.exe (plus
+# sciter.dll) to its own folder, and rebuild without admin-test for the real client.
+admin-test = []
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

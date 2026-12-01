@@ -161,6 +161,29 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
   - Not checked yet: a screenshot of the live window (only the snapshot render in `docs/screens/`), and a real remote session between two PCs.
 - ⏸️ **GitHub Actions: the user said "Not now" (1 Dec 2026).** Leave Actions off; build on this PC. Don't ask again unless the user brings it up. When turned on: disable RustDesk's own workflows first, keep only `rustcontroll-windows.yml`.
 - **R0 left open:** icons + exe name (waits for the user's logo, R4) and Actions (paused). **Next milestone: R1, client app screens in Slint** (Accept and Connected screens, then a real two-PC session test).
+### R1 progress (1 Dec 2026)
+
+- ✅ **Click-to-accept only:** `approve-mode = click` in the fixed settings. Every connection waits for the customer's Accept; passwords never let anyone in.
+- ✅ **Slint Accept / Connected window** (`ui-slint/client-connection.slint`, `src/slint_ui/cm.rs`):
+  - RustDesk's server starts `rustdesk.exe --cm` per incoming login; `slint_ui::start` routes `--cm` to `cm::run()`.
+  - `SlintCmHandler` implements `InvokeUiCM`. Clicks go back via `ui_cm_interface::{authorize, close, send_chat, switch_permission}` with permission names `keyboard`, `file`, `clipboard`.
+  - Shows one connection at a time (the latest). Quits when the last connection is gone.
+  - Shared look moved to `ui-slint/theme.slint`. `ui-slint/app.slint` re-exports all windows; `build.rs` compiles that file.
+- ✅ **Receive-only lock:** `rustcontroll::is_outgoing()` refuses `--connect`, `--file-transfer`, `--play`, `--view-camera`, `--port-forward`, `--rdp`, `--terminal` and `xxx://` links in the client build.
+- ✅ **Credits panel:** click the footer on Home. Shows the RustDesk AGPL notice, a link to our source, and Slint's `AboutSlint` badge (GPLv3).
+- ✅ **Check code:** the user chose to keep the one-time code on Home as a "check code" the customer can read out. It unlocks nothing.
+- ✅ **Live test on one PC passed** (see `tools/live-test/README.md`):
+  - A test-only `admin-test` cargo feature builds "RustControll Admin Test" (own config, may connect out, uses stock Sciter + `sciter.dll`).
+  - Admin connected via our server (TCP hole punch, secure connection). The Slint Accept window appeared with the real user name and ID. We turned Files off, clicked Accept, saw the Connected screen with "Files: off" and the timer, then Disconnect closed both sides.
+  - Clicks were done through Windows UI Automation (`tools/live-test/uia.ps1`), because computer-use can't grant non-installed apps. Captures used `capwin.ps1` (one window only).
+  - Live screenshots: `docs/screens/live-client-accept.png`, `live-client-connected.png`.
+- ⚠️ Gotchas:
+  - The stock Sciter windows are blank unless started with the repo as the working folder (they load `src/ui/*`).
+  - Slint's Cupertino switches use the Windows accent colour (purple on this PC). Pin our blue later.
+  - Chat from the client side and admin→client chat were not live-tested yet (the admin side is still stock Sciter).
+- **R1 still open:** branded MSI + portable quick-support exe.
+- Unit tests: 7 (`cargo test --release --features slint --lib -- rustcontroll slint_ui`).
+
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
 **Machine facts (30 Nov 2026)**

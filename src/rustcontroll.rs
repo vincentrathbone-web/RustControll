@@ -10,7 +10,11 @@
 use hbb_common::config;
 
 /// Shown in window titles and used for the config folder (`%APPDATA%\RustControll`).
+#[cfg(not(feature = "admin-test"))]
 pub const APP_NAME: &str = "RustControll";
+/// Test-only admin copy: its own config folder, ID and IPC channels (see Cargo.toml).
+#[cfg(feature = "admin-test")]
+pub const APP_NAME: &str = "RustControll Admin Test";
 /// Organisation ID (used for config paths on macOS/Linux; kept for completeness).
 pub const ORG: &str = "za.co.controll";
 
@@ -38,6 +42,32 @@ pub fn builtin_settings() -> [(&'static str, &'static str); 1] {
         // We have no RustDesk web console (port 21114): don't send device info to one.
         ("register-device", "N"),
     ]
+}
+
+/// Command-line modes that open an OUTGOING connection. The client app is receive-only, so
+/// these are refused (see `slint_ui::start`). The admin app (R2) will allow them.
+const OUTGOING_MODES: [&str; 7] = [
+    "--connect",
+    "--play",
+    "--file-transfer",
+    "--view-camera",
+    "--port-forward",
+    "--rdp",
+    "--terminal",
+];
+
+/// True if this command line would make the client app connect OUT to another computer.
+pub fn is_outgoing(args: &[String]) -> bool {
+    if cfg!(feature = "admin-test") {
+        // The test admin copy is allowed to connect out.
+        return false;
+    }
+    let Some(first) = args.first() else {
+        return false;
+    };
+    OUTGOING_MODES.contains(&first.as_str())
+        // rustdesk://… style links also start outgoing sessions.
+        || first.contains("://")
 }
 
 /// Apply the brand and fixed server settings. Safe to call more than once.
@@ -73,6 +103,18 @@ mod tests {
         assert!(config::Config::no_register_device());
         assert!(hbb_common::password_security::approve_mode()
             == hbb_common::password_security::ApproveMode::Click);
+    }
+
+    #[test]
+    #[cfg(not(feature = "admin-test"))]
+    fn client_is_receive_only() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(is_outgoing(&a(&["--connect", "123456789"])));
+        assert!(is_outgoing(&a(&["--file-transfer", "123456789"])));
+        assert!(is_outgoing(&a(&["rustdesk://connection/new/123456789"])));
+        assert!(!is_outgoing(&a(&[])));
+        assert!(!is_outgoing(&a(&["--cm"])));
+        assert!(!is_outgoing(&a(&["--server"])));
     }
 
     #[test]
