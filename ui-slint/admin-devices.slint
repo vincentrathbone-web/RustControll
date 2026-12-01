@@ -1,0 +1,400 @@
+// RustControll admin app: Devices screen + Add device / New customer dialogs (R2).
+// Matches the "Admin · Devices" and "Add device" screens on the design canvas and
+// prototype/src/admin/DevicesScreen.tsx + dialogs.tsx.
+
+import { Button, LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Theme, Card, Label, BigButton } from "theme.slint";
+
+export struct DeviceTile {
+    id: string,        // "184302557"
+    id-text: string,   // "184 302 557"
+    name: string,      // computer name, or the ID until first connect
+    subtitle: string,  // brand + model, or "Connect once to fill in details"
+    online: bool,
+    initial: string,   // first letter, for the placeholder picture
+    tint: color,       // placeholder picture colour (wallpapers come in R4)
+}
+
+export struct CustomerGroup {
+    name: string,
+    devices: [DeviceTile],
+}
+
+export struct CustomerItem {
+    id: string,        // "" = All devices
+    name: string,
+    count: int,
+}
+
+component OnlinePill inherits Rectangle {
+    in property <bool> online;
+    height: 20px;
+    width: t.preferred-width + 24px;
+    border-radius: 10px;
+    background: #ffffffe6;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 5px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: root.online ? Theme.green : #8e8e93; }
+        }
+        t := Text {
+            text: root.online ? "Online" : "Offline";
+            font-size: 12px;
+            color: root.online ? #1e7a35 : Theme.muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Tile inherits Rectangle {
+    in property <DeviceTile> device;
+    callback open();
+    width: 230px;
+    height: 200px;
+    border-radius: 12px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.accent : Theme.line;
+    accessible-role: button;
+    accessible-label: device.name + ", " + (device.online ? "online" : "offline") + ", ID " + device.id-text;
+    accessible-description: "Double-click to connect";
+    accessible-action-default => { open(); }
+
+    touch := TouchArea {
+        double-clicked => { root.open(); }
+    }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 4px;
+        // Picture: placeholder until wallpapers arrive (R4).
+        Rectangle {
+            height: 118px;
+            border-radius: 8px;
+            background: @linear-gradient(160deg, root.device.tint 0%, root.device.tint.darker(40%) 100%);
+            clip: true;
+            Text {
+                text: root.device.initial;
+                font-size: 44px;
+                font-weight: 700;
+                color: #ffffffb3;
+            }
+            OnlinePill {
+                x: 8px;
+                y: 8px;
+                online: root.device.online;
+            }
+        }
+        Text { text: root.device.name; font-size: 14px; font-weight: 600; color: Theme.text; overflow: elide; }
+        Text { text: "ID " + root.device.id-text; font-size: 12px; color: Theme.muted; }
+        Text { text: root.device.subtitle; font-size: 12px; color: Theme.muted; overflow: elide; }
+    }
+}
+
+component SideItem inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> selected;
+    callback clicked();
+    height: 40px;
+    border-radius: 8px;
+    background: selected ? #dbe7f8 : (ta.has-hover ? #ececf0 : transparent);
+    accessible-role: button;
+    accessible-label: text + ", " + count + " devices";
+    accessible-action-default => { clicked(); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text { text: root.text; font-size: 14px; font-weight: root.selected ? 600 : 400; color: Theme.text; vertical-alignment: center; overflow: elide; }
+        Rectangle { }
+        Text { text: root.count; font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+    }
+}
+
+component LinkText inherits Text {
+    callback clicked();
+    color: Theme.accent;
+    font-size: 14px;
+    accessible-role: button;
+    accessible-action-default => { clicked(); }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Grey overlay + centred card, used by both dialogs.
+component DialogFrame inherits Rectangle {
+    in property <string> title;
+    in property <length> card-width: 520px;
+    callback close();
+    background: #00000059;
+    TouchArea { }  // swallow clicks behind the dialog
+    card := Card {
+        width: min(root.card-width, root.width - 40px);
+        height: inner.preferred-height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #0000004d;
+        inner := VerticalLayout {
+            padding: 28px;
+            spacing: 12px;
+            HorizontalLayout {
+                Text { text: root.title; font-size: 22px; font-weight: 700; color: Theme.text; }
+                Rectangle { }
+                Text {
+                    text: "×";
+                    font-size: 22px;
+                    color: Theme.muted;
+                    accessible-role: button;
+                    accessible-label: "Close";
+                    accessible-action-default => { root.close(); }
+                    TouchArea { clicked => { root.close(); } }
+                }
+            }
+            @children
+        }
+    }
+}
+
+export component AdminDevices inherits Window {
+    in property <string> app-name: "RustControll Admin";
+    in property <string> company: "[YOUR COMPANY]";
+    in property <string> server: "";
+    // 1 = connected to our server, 0 = connecting, -1 = not connected.
+    in property <int> server-status: 0;
+    in property <[CustomerItem]> customers: [];
+    in property <[CustomerGroup]> groups: [];
+    in property <int> device-count: 0;
+    in property <int> online-count: 0;
+    in-out property <string> selected-customer: "";
+
+    // Add device dialog.
+    in-out property <bool> show-add: false;
+    in-out property <string> add-id: "";
+    in-out property <int> add-customer-index: 0;
+    in property <[string]> customer-names: [];
+    in property <string> add-error: "";
+    // New customer dialog.
+    in-out property <bool> show-new-customer: false;
+    in-out property <string> new-customer-name: "";
+    in property <string> new-customer-error: "";
+
+    callback select-customer(string);
+    callback connect(string);
+    callback open-add();
+    callback add-device(string, int);
+    callback add-id-edited(string);
+    callback add-customer(string);
+
+    title: company + " Support";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 900px;
+    min-height: 600px;
+    background: Theme.bg;
+
+    property <length> tile-step-x: 246px;
+    property <length> tile-step-y: 216px;
+
+    VerticalLayout {
+        // ---------- Header ----------
+        Rectangle {
+            height: 60px;
+            background: Theme.card;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 12px;
+                Text { text: "Devices"; font-size: 22px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Text {
+                    text: root.device-count + " devices · " + root.online-count + " online";
+                    font-size: 14px;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+                Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    BigButton {
+                        width: 120px;
+                        text: "Add device";
+                        primary: true;
+                        clicked => { root.open-add(); }
+                    }
+                }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            // ---------- Customers sidebar ----------
+            Rectangle {
+                width: 240px;
+                background: Theme.card;
+                VerticalLayout {
+                    padding: 10px;
+                    padding-top: 16px;
+                    spacing: 2px;
+                    alignment: start;
+                    HorizontalLayout { padding-left: 10px; padding-bottom: 6px; Label { text: "CUSTOMERS"; } }
+                    for c in root.customers: SideItem {
+                        text: c.name;
+                        count: c.count;
+                        selected: c.id == root.selected-customer;
+                        clicked => { root.selected-customer = c.id; root.select-customer(c.id); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-top: 14px;
+                        LinkText {
+                            text: "+ New customer";
+                            clicked => { root.new-customer-name = ""; root.show-new-customer = true; }
+                        }
+                    }
+                }
+                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+            }
+
+            // ---------- Device tiles, grouped by customer ----------
+            sv := ScrollView {
+                property <int> cols: max(1, floor((self.visible-width - 48px) / root.tile-step-x));
+                viewport-height: groups-layout.preferred-height;
+                groups-layout := VerticalLayout {
+                    padding: 24px;
+                    spacing: 20px;
+                    alignment: start;
+                    if root.groups.length == 0: VerticalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        padding-top: 80px;
+                        Text { text: "No devices yet"; font-size: 18px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                        Text {
+                            text: "Click Add device and type the 9-digit ID from your customer's app.";
+                            font-size: 14px;
+                            color: Theme.muted;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    for g in root.groups: VerticalLayout {
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text { text: g.name; font-size: 17px; font-weight: 600; color: Theme.text; }
+                            Text { text: g.devices.length + (g.devices.length == 1 ? " device" : " devices"); font-size: 14px; color: Theme.muted; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: ceil(g.devices.length / sv.cols) * root.tile-step-y;
+                            for d[i] in g.devices: Tile {
+                                x: mod(i, sv.cols) * root.tile-step-x;
+                                y: floor(i / sv.cols) * root.tile-step-y;
+                                device: d;
+                                open => { root.connect(d.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- Status bar ----------
+        Rectangle {
+            height: 28px;
+            background: Theme.card;
+            Rectangle { height: 1px; y: 0; background: Theme.line; }
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px; height: 8px; border-radius: 4px;
+                        background: root.server-status == 1 ? Theme.green : root.server-status == 0 ? Theme.orange : Theme.red;
+                    }
+                }
+                Text {
+                    text: "Server: " + root.server + " · " + (root.server-status == 1 ? "Connected" : root.server-status == 0 ? "Connecting…" : "Not connected");
+                    font-size: 12px;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+                Rectangle { }
+                Text { text: "Double-click a device to connect"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+            }
+        }
+    }
+
+    // ---------- Add device dialog ----------
+    if root.show-add: DialogFrame {
+        title: "Add a device";
+        close => { root.show-add = false; }
+        Text {
+            text: "Ask your customer to open the " + root.company + " app and read you the 9-digit ID. Each ID belongs to one device.";
+            wrap: word-wrap;
+            font-size: 14px;
+            color: Theme.muted;
+        }
+        Text { text: "Device ID"; font-size: 14px; font-weight: 600; color: Theme.text; }
+        id-input := LineEdit {
+            text <=> root.add-id;
+            placeholder-text: "123 456 789";
+            accessible-label: "Device ID";
+            font-size: 18px;
+            edited(t) => { root.add-id-edited(t); }
+            accepted => { root.add-device(root.add-id, root.add-customer-index); }
+        }
+        if root.add-error != "": Text { text: root.add-error; font-size: 13px; color: Theme.red; }
+        Text { text: "Customer"; font-size: 14px; font-weight: 600; color: Theme.text; }
+        ComboBox {
+            model: root.customer-names;
+            current-index <=> root.add-customer-index;
+            accessible-label: "Customer";
+        }
+        LinkText {
+            text: "+ New customer";
+            clicked => { root.new-customer-name = ""; root.show-new-customer = true; }
+        }
+        Text {
+            text: "Computer name, Windows version, brand and model fill in when you first connect.";
+            wrap: word-wrap;
+            font-size: 13px;
+            color: Theme.muted;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: end;
+            BigButton { width: 110px; text: "Cancel"; clicked => { root.show-add = false; } }
+            BigButton {
+                width: 130px;
+                text: "Add device";
+                primary: true;
+                clicked => { root.add-device(root.add-id, root.add-customer-index); }
+            }
+        }
+    }
+
+    // ---------- New customer dialog ----------
+    if root.show-new-customer: DialogFrame {
+        title: "New customer";
+        card-width: 440px;
+        close => { root.show-new-customer = false; }
+        Text { text: "Company name"; font-size: 14px; font-weight: 600; color: Theme.text; }
+        LineEdit {
+            text <=> root.new-customer-name;
+            placeholder-text: "e.g. Smith Dental";
+            accessible-label: "Company name";
+            accepted => { root.add-customer(root.new-customer-name); }
+        }
+        if root.new-customer-error != "": Text { text: root.new-customer-error; font-size: 13px; color: Theme.red; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: end;
+            BigButton { width: 110px; text: "Cancel"; clicked => { root.show-new-customer = false; } }
+            BigButton { width: 130px; text: "Add"; primary: true; clicked => { root.add-customer(root.new-customer-name); } }
+        }
+    }
+}

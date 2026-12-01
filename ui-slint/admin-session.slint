@@ -1,0 +1,163 @@
+// RustControll admin app: remote session window (R2).
+// One window per session (its own `rustdesk.exe --connect <id>` process, like RustDesk).
+// Toolbar + live remote screen (scaled to fit) + a message panel for connecting / waiting /
+// errors. Mouse and keyboard go to the remote computer while the screen has focus.
+
+import { Theme, BigButton } from "theme.slint";
+
+component ToolButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger: false;
+    callback clicked();
+    height: 30px;
+    width: t.preferred-width + 24px;
+    border-radius: 7px;
+    background: danger ? (ta.pressed ? #d62f26 : Theme.red) : (ta.pressed ? #4a4a4f : (ta.has-hover ? #3a3a3e : #2c2c2e));
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { clicked(); }
+    t := Text { text: root.text; color: white; font-size: 13px; font-weight: 500; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component AdminSession inherits Window {
+    in property <string> company: "[YOUR COMPANY]";
+    in property <string> peer-name: "";
+    in property <string> peer-id-text: "";
+    in property <string> quality: "";       // e.g. "Direct · 30 fps"
+    in property <image> frame;
+    in property <int> remote-w: 0;
+    in property <int> remote-h: 0;
+    // Message panel over the screen; hidden when status-title is "".
+    in property <string> status-title: "Connecting…";
+    in property <string> status-text: "";
+    in property <bool> show-retry: false;
+    in property <string> retry-text: "Try again";
+    in property <bool> keyboard-allowed: true;
+
+    // kind: 0 move, 1 down, 2 up (RustDesk's MOUSE_TYPE_*). buttons: 1 left, 2 right, 4 middle.
+    // x / y are in remote-screen pixels.
+    callback mouse(int, int, int, int);
+    callback wheel(int, int);
+    // text is Slint's key text (special keys use Slint's Key codes); down = pressed.
+    callback key(string, bool, bool, bool, bool, bool);
+    callback ctrl-alt-del();
+    callback disconnect();
+    callback retry();
+
+    title: (peer-name != "" ? peer-name : peer-id-text) + " · " + company + " Support";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 640px;
+    min-height: 420px;
+    background: #000000;
+
+    VerticalLayout {
+        // ---------- Toolbar ----------
+        Rectangle {
+            height: 44px;
+            background: #1c1c1e;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 10px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px; height: 8px; border-radius: 4px;
+                        background: root.status-title == "" ? Theme.green : Theme.orange;
+                    }
+                }
+                Text { text: root.peer-name != "" ? root.peer-name : root.peer-id-text; color: white; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+                Text { text: root.peer-name != "" ? "ID " + root.peer-id-text : ""; color: #a1a1a6; font-size: 12px; vertical-alignment: center; }
+                Text { text: root.quality; color: #a1a1a6; font-size: 12px; vertical-alignment: center; }
+                if !root.keyboard-allowed: Text { text: "· View only (customer turned off mouse and keyboard)"; color: Theme.orange; font-size: 12px; vertical-alignment: center; }
+                Rectangle { }
+                VerticalLayout { alignment: center; ToolButton { text: "Ctrl+Alt+Del"; clicked => { root.ctrl-alt-del(); fs.focus(); } } }
+                VerticalLayout { alignment: center; ToolButton { text: "Disconnect"; danger: true; clicked => { root.disconnect(); } } }
+            }
+        }
+
+        // ---------- Remote screen ----------
+        area := Rectangle {
+            vertical-stretch: 1;
+            background: #000000;
+            // Scale to fit, keep the aspect ratio.
+            property <float> sc: (root.remote-w <= 0 || root.remote-h <= 0) ? 1
+                : min(self.width / 1px / root.remote-w, self.height / 1px / root.remote-h);
+            property <length> img-w: root.remote-w * self.sc * 1px;
+            property <length> img-h: root.remote-h * self.sc * 1px;
+            property <length> img-x: (self.width - self.img-w) / 2;
+            property <length> img-y: (self.height - self.img-h) / 2;
+
+            Image {
+                x: area.img-x;
+                y: area.img-y;
+                width: area.img-w;
+                height: area.img-h;
+                source: root.frame;
+                image-fit: fill;
+            }
+
+            fs := FocusScope {
+                key-pressed(e) => {
+                    root.key(e.text, true, e.modifiers.alt, e.modifiers.control, e.modifiers.shift, e.modifiers.meta);
+                    accept
+                }
+                key-released(e) => {
+                    root.key(e.text, false, e.modifiers.alt, e.modifiers.control, e.modifiers.shift, e.modifiers.meta);
+                    accept
+                }
+                ta := TouchArea {
+                    // Remote-screen pixel under the pointer.
+                    property <int> rx: max(0, min(root.remote-w - 1, round((self.mouse-x - area.img-x) / 1px / area.sc)));
+                    property <int> ry: max(0, min(root.remote-h - 1, round((self.mouse-y - area.img-y) / 1px / area.sc)));
+                    changed mouse-x => { if (self.has-hover) { root.mouse(0, 0, self.rx, self.ry); } }
+                    changed mouse-y => { if (self.has-hover) { root.mouse(0, 0, self.rx, self.ry); } }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down) {
+                            fs.focus();
+                        }
+                        if (e.kind == PointerEventKind.down || e.kind == PointerEventKind.up) {
+                            root.mouse(
+                                e.kind == PointerEventKind.down ? 1 : 2,
+                                e.button == PointerEventButton.left ? 1 : e.button == PointerEventButton.right ? 2 : e.button == PointerEventButton.middle ? 4 : 0,
+                                self.rx, self.ry);
+                        }
+                    }
+                    scroll-event(e) => {
+                        root.wheel(round(e.delta-x / 1px), round(e.delta-y / 1px));
+                        accept
+                    }
+                }
+            }
+
+            // ---------- Message panel ----------
+            if root.status-title != "": Rectangle {
+                background: #000000b3;
+                TouchArea { }
+                Rectangle {
+                    width: min(460px, parent.width - 40px);
+                    height: panel.preferred-height;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 14px;
+                    background: Theme.card;
+                    panel := VerticalLayout {
+                        padding: 26px;
+                        spacing: 10px;
+                        Text { text: root.status-title; font-size: 18px; font-weight: 700; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; }
+                        if root.status-text != "": Text { text: root.status-text; font-size: 14px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: center;
+                            padding-top: 6px;
+                            if root.show-retry: BigButton { width: 150px; text: root.retry-text; primary: true; clicked => { root.retry(); } }
+                            BigButton { width: 120px; text: root.show-retry ? "Close" : "Cancel"; clicked => { root.disconnect(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

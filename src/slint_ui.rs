@@ -12,6 +12,10 @@ use hbb_common::log;
 slint::include_modules!();
 
 mod cm;
+#[cfg(feature = "admin")]
+mod admin;
+#[cfg(feature = "admin")]
+mod session;
 
 /// First letter of a name, upper-cased, for the round avatar ("?" if empty).
 pub fn initial(name: &str) -> String {
@@ -52,8 +56,13 @@ pub fn start(args: &mut [String]) {
         return;
     }
     let result = match args.first().map(|s| s.as_str()) {
+        #[cfg(feature = "admin")]
+        None => admin::run(),
+        #[cfg(not(feature = "admin"))]
         None => run_home(),
         Some("--cm") => cm::run(),
+        #[cfg(feature = "admin")]
+        Some("--connect") if args.len() > 1 => session::run(&args[1], args[2..].to_vec()),
         Some(_) => {
             // Not built in Slint yet: use the stock screens.
             crate::ui::start(args);

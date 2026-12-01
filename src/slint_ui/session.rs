@@ -1,0 +1,387 @@
+//! Admin app: the remote session window (`--connect <id>`), one process per session.
+//! Shows the customer's screen and sends our mouse and keyboard to it.
+
+use super::{format_id, AdminSession};
+use crate::{
+    admin_store::{now, DeviceInfo, Store},
+    client::*,
+    ui_session_interface::{InvokeUiSession, Session},
+};
+use base::message_proto::*;
+use hbb_common::{log, rendezvous_proto::ConnType};
+use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer};
+use std::sync::{
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+    Arc, Mutex, RwLock,
+};
+
+/// RustDesk key name for a Slint key event text, or None to skip it (modifier keys travel as flags).
+pub fn key_name(text: &str, ctrl: bool) -> Option<String> {
+    let mut chars = text.chars();
+    let c = chars.next()?;
+    if chars.next().is_some() {
+        return None;
+    }
+    let named = match c {
+        '\u{8}' => "VK_BACK",
+        '\t' | '\u{19}' => "VK_TAB",
+        '\n' | '\r' => "VK_RETURN",
+        '\u{1b}' => "VK_ESCAPE",
+        '\u{7f}' => "VK_DELETE",
+        '\u{14}' => "VK_CAPITAL",
+        ' ' => "VK_SPACE",
+        '\u{F700}' => "VK_UP",
+        '\u{F701}' => "VK_DOWN",
+        '\u{F702}' => "VK_LEFT",
+        '\u{F703}' => "VK_RIGHT",
+        '\u{F727}' => "VK_INSERT",
+        '\u{F729}' => "VK_HOME",
+        '\u{F72B}' => "VK_END",
+        '\u{F72C}' => "VK_PRIOR",
+        '\u{F72D}' => "VK_NEXT",
+        '\u{F730}' => "VK_PAUSE",
+        '\u{F704}'..='\u{F70F}' => return Some(format!("VK_F{}", c as u32 - 0xF703)),
+        '\u{10}'..='\u{13}' | '\u{15}'..='\u{18}' => return None,
+        // Ctrl+letter can arrive as a control character.
+        '\u{1}'..='\u{1a}' if ctrl => return Some(((b'a' + c as u8 - 1) as char).to_string()),
+        c if c.is_control() || ('\u{F700}'..='\u{F8FF}').contains(&c) => return None,
+        c => return Some(c.to_string()),
+    };
+    Some(named.to_owned())
+}
+
+/// Frame bytes are RGBA rows that may be padded; copy them into a tight Slint buffer.
+fn to_pixel_buffer(raw: &[u8], w: usize, h: usize) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    if w == 0 || h == 0 || raw.len() < w * h * 4 {
+        return None;
+    }
+    let stride = raw.len() / h;
+    let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(w as u32, h as u32);
+    let dst = buf.make_mut_bytes();
+    for y in 0..h {
+        dst[y * w * 4..(y + 1) * w * 4].copy_from_slice(&raw[y * stride..y * stride + w * 4]);
+    }
+    Some(buf)
+}
+
+#[derive(Default)]
+struct Shared {
+    window: Option<slint::Weak<AdminSession>>,
+    session_log: Option<String>,
+    direct: Option<bool>,
+    insecure_prompt: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct SlintSessionHandler {
+    shared: Arc<Mutex<Shared>>,
+    frame_pending: Arc<AtomicBool>,
+    peer_id: Arc<Mutex<String>>,
+}
+
+impl SlintSessionHandler {
+    fn ui(&self, f: impl FnOnce(AdminSession) + Send + 'static) {
+        if let Some(w) = self.shared.lock().unwrap().window.clone() {
+            if let Err(e) = w.upgrade_in_event_loop(f) {
+                log::debug!("Session window gone: {e}");
+            }
+        }
+    }
+
+    fn status(&self, title: String, text: String, retry: bool) {
+        let insecure = self.shared.lock().unwrap().insecure_prompt;
+        self.ui(move |w| {
+            w.set_status_title(title.into());
+            w.set_status_text(text.into());
+            w.set_show_retry(retry);
+            w.set_retry_text(if insecure { "Continue anyway" } else { "Try again" }.into());
+        });
+    }
+
+    fn end_log(&self) {
+        if let Some(sid) = self.shared.lock().unwrap().session_log.take() {
+            let mut store = Store::load(Store::default_path());
+            if let Err(e) = store.end_session(&sid, now()) {
+                log::error!("Could not save the session end: {e}");
+            }
+        }
+    }
+}
+
+impl InvokeUiSession for SlintSessionHandler {
+    fn set_cursor_data(&self, _cd: CursorData) {}
+    fn set_cursor_id(&self, _id: String) {}
+    fn set_cursor_position(&self, _cp: CursorPosition) {}
+
+    fn set_display(&self, _x: i32, _y: i32, w: i32, h: i32, _cursor_embedded: bool, _scale: f64) {
+        self.ui(move |win| {
+            win.set_remote_w(w);
+            win.set_remote_h(h);
+        });
+    }
+
+    fn switch_display(&self, _display: &SwitchDisplay) {}
+
+    fn set_peer_info(&self, pi: &PeerInfo) {
+        let id = self.peer_id.lock().unwrap().clone();
+        let mut store = Store::load(Store::default_path());
+        let info = DeviceInfo {
+            hostname: pi.hostname.clone(),
+            username: pi.username.clone(),
+            os_version: pi.platform.clone(),
+            client_version: pi.version.clone(),
+            ..Default::default()
+        };
+        if let Err(e) = store.update_device_info(&id, &info) {
+            log::error!("Could not save device details: {e}");
+        }
+        let mut shared = self.shared.lock().unwrap();
+        if shared.session_log.is_none() && store.device(&id).is_some() {
+            match store.start_session(&id, now()) {
+                Ok(s) => shared.session_log = Some(s.id),
+                Err(e) => log::error!("Could not save the session start: {e}"),
+            }
+        }
+        drop(shared);
+        let name = pi.hostname.clone();
+        self.ui(move |w| {
+            w.set_peer_name(name.into());
+            w.set_status_title("".into());
+            w.set_status_text("".into());
+        });
+    }
+
+    fn set_displays(&self, _displays: &Vec<DisplayInfo>) {}
+    fn set_platform_additions(&self, _data: &str) {}
+    fn on_connected(&self, _conn_type: ConnType) {}
+    fn update_privacy_mode(&self) {}
+
+    fn set_permission(&self, name: &str, value: bool) {
+        if name == "keyboard" {
+            self.ui(move |w| w.set_keyboard_allowed(value));
+        }
+    }
+
+    // RustDesk calls this when the "connecting" message should close (login worked).
+    fn close_success(&self) {
+        self.status(String::new(), String::new(), false);
+    }
+
+    fn update_quality_status(&self, qs: QualityStatus) {
+        let Some(fps) = qs.fps.values().next().copied() else { return };
+        let direct = self.shared.lock().unwrap().direct;
+        let path = match direct {
+            Some(true) => "Direct · ",
+            Some(false) => "Relayed · ",
+            None => "",
+        };
+        let text = format!("{path}{fps} fps");
+        self.ui(move |w| w.set_quality(text.into()));
+    }
+
+    fn set_connection_type(&self, _is_secured: bool, direct: bool, _stream_type: &str) {
+        self.shared.lock().unwrap().direct = Some(direct);
+        let text = if direct { "Direct" } else { "Relayed" };
+        self.ui(move |w| w.set_quality(text.into()));
+    }
+
+    fn set_fingerprint(&self, _fingerprint: String) {}
+    fn job_error(&self, _id: i32, _err: String, _file_num: i32) {}
+    fn job_done(&self, _id: i32, _file_num: i32) {}
+    fn clear_all_jobs(&self) {}
+    fn new_message(&self, _msg: String) {}
+    fn update_transfer_list(&self) {}
+    fn load_last_job(&self, _cnt: i32, _job_json: &str, _auto_start: bool) {}
+    fn update_folder_files(
+        &self,
+        _id: i32,
+        _entries: &Vec<FileEntry>,
+        _path: String,
+        _is_local: bool,
+        _only_count: bool,
+    ) {
+    }
+    fn confirm_delete_files(&self, _id: i32, _i: i32, _name: String) {}
+    fn override_file_confirm(
+        &self,
+        _id: i32,
+        _file_num: i32,
+        _to: String,
+        _is_upload: bool,
+        _is_identical: bool,
+    ) {
+    }
+    fn update_block_input_state(&self, _on: bool) {}
+    fn job_progress(&self, _id: i32, _file_num: i32, _speed: f64, _finished_size: f64) {}
+    fn adapt_size(&self) {}
+
+    fn on_rgba(&self, _display: usize, rgba: &mut scrap::ImageRgb) {
+        // Drop frames while the window is still drawing the last one.
+        if self.frame_pending.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let Some(buf) = to_pixel_buffer(&rgba.raw, rgba.w, rgba.h) else {
+            self.frame_pending.store(false, Ordering::Release);
+            return;
+        };
+        let pending = self.frame_pending.clone();
+        let (w, h) = (rgba.w as i32, rgba.h as i32);
+        self.ui(move |win| {
+            win.set_frame(slint::Image::from_rgba8(buf));
+            if win.get_remote_w() != w || win.get_remote_h() != h {
+                win.set_remote_w(w);
+                win.set_remote_h(h);
+            }
+            pending.store(false, Ordering::Release);
+        });
+    }
+
+    fn msgbox(&self, msgtype: &str, title: &str, text: &str, _link: &str, retry: bool) {
+        if msgtype == "success" {
+            return;
+        }
+        let (title, text) = match msgtype {
+            "input-password" | "re-input-password" | "wait-remote-accept-nook" => (
+                "Waiting for the customer".to_owned(),
+                "Ask them to press Accept on their screen.".to_owned(),
+            ),
+            _ => (
+                crate::client::translate(title.to_owned()),
+                crate::client::translate(text.to_owned()),
+            ),
+        };
+        let insecure = msgtype.contains("insecure-connection");
+        self.shared.lock().unwrap().insecure_prompt = insecure;
+        let retry = retry || insecure || msgtype.contains("error");
+        let retry = retry && msgtype != "wait-remote-accept-nook";
+        self.status(title, text, retry);
+    }
+
+    fn cancel_msgbox(&self, _tag: &str) {}
+    fn switch_back(&self, _id: &str) {}
+    fn portable_service_running(&self, _running: bool) {}
+    fn on_voice_call_started(&self) {}
+    fn on_voice_call_closed(&self, _reason: &str) {}
+    fn on_voice_call_waiting(&self) {}
+    fn on_voice_call_incoming(&self) {}
+
+    fn get_rgba(&self, _display: usize) -> *const u8 {
+        std::ptr::null()
+    }
+
+    fn next_rgba(&self, _display: usize) {}
+    fn set_multiple_windows_session(&self, _sessions: Vec<WindowsSession>) {}
+    fn set_current_display(&self, _disp_idx: i32) {}
+    fn update_record_status(&self, _start: bool) {}
+    fn printer_request(&self, _id: i32, _path: String) {}
+    fn handle_screenshot_resp(&self, _sid: String, _msg: String) {}
+    fn handle_terminal_response(&self, _response: TerminalResponse) {}
+}
+
+pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
+    let id = crate::admin_store::clean_id(id);
+    let window = AdminSession::new()?;
+    window.set_peer_id_text(format_id(&id).into());
+
+    let handler = SlintSessionHandler::default();
+    handler.shared.lock().unwrap().window = Some(window.as_weak());
+    *handler.peer_id.lock().unwrap() = id.clone();
+
+    let force_relay = args.iter().any(|a| a == "--relay");
+    let session: Session<SlintSessionHandler> = Session {
+        args,
+        server_keyboard_enabled: Arc::new(RwLock::new(true)),
+        server_file_transfer_enabled: Arc::new(RwLock::new(true)),
+        server_clipboard_enabled: Arc::new(RwLock::new(true)),
+        reconnect_count: Arc::new(AtomicUsize::new(0)),
+        ui_handler: handler.clone(),
+        ..Default::default()
+    };
+    session
+        .lc
+        .write()
+        .unwrap()
+        .initialize(id, ConnType::DEFAULT_CONN, None, force_relay, None, None, None, "");
+
+    {
+        let s = session.clone();
+        std::thread::spawn(move || {
+            let round = s.connection_round_state.lock().unwrap().new_round();
+            crate::ui_session_interface::io_loop(s, round);
+        });
+    }
+
+    let s = session.clone();
+    window.on_mouse(move |kind, buttons, x, y| {
+        // Down / up carry no position: the remote uses the last move.
+        let (x, y) = if kind == 0 { (x, y) } else { (0, 0) };
+        s.send_mouse((buttons << 3) | kind, x, y, false, false, false, false);
+    });
+
+    let s = session.clone();
+    window.on_wheel(move |dx, dy| {
+        // Slint: positive dy = scroll up. RustDesk wants one notch per event.
+        let (x, y) = (dx.signum(), dy.signum());
+        if x != 0 || y != 0 {
+            s.send_mouse(crate::common::input::MOUSE_TYPE_WHEEL, x, y, false, false, false, false);
+        }
+    });
+
+    let s = session.clone();
+    window.on_key(move |text, down, alt, ctrl, shift, meta| {
+        if let Some(name) = key_name(&text, ctrl) {
+            s.input_key(&name, down, false, alt, ctrl, shift, meta);
+        }
+    });
+
+    let s = session.clone();
+    window.on_ctrl_alt_del(move || s.ctrl_alt_del());
+
+    let (s, h) = (session.clone(), handler.clone());
+    window.on_disconnect(move || {
+        h.end_log();
+        s.close();
+        let _ = slint::quit_event_loop();
+    });
+
+    let (s, h) = (session.clone(), handler.clone());
+    window.on_retry(move || {
+        let insecure = std::mem::take(&mut h.shared.lock().unwrap().insecure_prompt);
+        h.status("Connecting…".into(), "".into(), false);
+        if insecure {
+            s.continue_insecure_connection(true);
+        } else {
+            s.reconnect(false);
+        }
+    });
+
+    let result = window.run();
+    handler.end_log();
+    session.close();
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{key_name, to_pixel_buffer};
+
+    #[test]
+    fn maps_keys_to_rustdesk_names() {
+        assert_eq!(key_name("a", false).as_deref(), Some("a"));
+        assert_eq!(key_name("\u{8}", false).as_deref(), Some("VK_BACK"));
+        assert_eq!(key_name("\n", false).as_deref(), Some("VK_RETURN"));
+        assert_eq!(key_name("\u{F704}", false).as_deref(), Some("VK_F1"));
+        assert_eq!(key_name("\u{F70F}", false).as_deref(), Some("VK_F12"));
+        assert_eq!(key_name("\u{3}", true).as_deref(), Some("c"));
+        assert_eq!(key_name("\u{10}", false), None); // Shift alone
+        assert_eq!(key_name("", false), None);
+    }
+
+    #[test]
+    fn copies_padded_rows() {
+        // 1x2 image with 4 bytes of padding per row.
+        let raw = [1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8, 0, 0, 0, 0];
+        let buf = to_pixel_buffer(&raw, 1, 2).unwrap();
+        assert_eq!(buf.as_bytes(), &[1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+}

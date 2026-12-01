@@ -10,8 +10,11 @@
 use hbb_common::config;
 
 /// Shown in window titles and used for the config folder (`%APPDATA%\RustControll`).
-#[cfg(not(feature = "admin-test"))]
+#[cfg(not(any(feature = "admin", feature = "admin-test")))]
 pub const APP_NAME: &str = "RustControll";
+/// The admin app (your side): its own config folder (`%APPDATA%\RustControll Admin`) and ID.
+#[cfg(all(feature = "admin", not(feature = "admin-test")))]
+pub const APP_NAME: &str = "RustControll Admin";
 /// Test-only admin copy: its own config folder, ID and IPC channels (see Cargo.toml).
 #[cfg(feature = "admin-test")]
 pub const APP_NAME: &str = "RustControll Admin Test";
@@ -58,8 +61,8 @@ const OUTGOING_MODES: [&str; 7] = [
 
 /// True if this command line would make the client app connect OUT to another computer.
 pub fn is_outgoing(args: &[String]) -> bool {
-    if cfg!(feature = "admin-test") {
-        // The test admin copy is allowed to connect out.
+    if cfg!(any(feature = "admin", feature = "admin-test")) {
+        // The admin app (and the test admin copy) connect out; only the client is receive-only.
         return false;
     }
     let Some(first) = args.first() else {
@@ -106,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(feature = "admin-test"))]
+    #[cfg(not(any(feature = "admin", feature = "admin-test")))]
     fn client_is_receive_only() {
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert!(is_outgoing(&a(&["--connect", "123456789"])));

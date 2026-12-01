@@ -53,6 +53,9 @@ slint = ["dep:slint", "dep:slint-build"]
 # on one PC. Build: cargo build --release --features slint,admin-test, then copy rustdesk.exe (plus
 # sciter.dll) to its own folder, and rebuild without admin-test for the real client.
 admin-test = []
+# RustControll admin app (your side): Devices screen + Slint remote session window.
+# Build: cargo build --release --features admin
+admin = ["slint"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

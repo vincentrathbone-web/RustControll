@@ -36,13 +36,18 @@ const W: u32 = 420;
 const H: u32 = 600;
 
 fn save(win: &MinimalSoftwareWindow, path: &std::path::Path) {
+    save_sized(win, path, W, H);
+}
+
+fn save_sized(win: &MinimalSoftwareWindow, path: &std::path::Path, w: u32, h: u32) {
+    win.set_size(slint::PhysicalSize::new(w, h));
     win.request_redraw();
-    let mut buf = vec![Px::default(); (W * H) as usize];
+    let mut buf = vec![Px::default(); (w * h) as usize];
     win.draw_if_needed(|r| {
-        r.render(&mut buf, W as usize);
+        r.render(&mut buf, w as usize);
     });
     let f = std::fs::File::create(path).unwrap();
-    let mut e = png::Encoder::new(std::io::BufWriter::new(f), W, H);
+    let mut e = png::Encoder::new(std::io::BufWriter::new(f), w, h);
     e.set_color(png::ColorType::Rgb);
     let mut wr = e.write_header().unwrap();
     let bytes: Vec<u8> = buf.iter().flat_map(|p| p.0).collect();
@@ -83,4 +88,110 @@ fn main() {
         ChatMsg { mine: true, text: "Thanks! It keeps asking for my password.".into() },
     ])));
     save(&win, &out.join("slint-client-connected.png"));
+    conn.hide().unwrap();
+    drop(conn);
+
+    // ---------- Admin: Devices (the prototype's example data) ----------
+    let tile = |id: &str, name: &str, sub: &str, online: bool, tint: u32| DeviceTile {
+        id: id.into(),
+        id_text: format!("{} {} {}", &id[0..3], &id[3..6], &id[6..9]).into(),
+        name: name.into(),
+        subtitle: sub.into(),
+        online,
+        initial: name[0..1].into(),
+        tint: slint::Color::from_rgb_u8((tint >> 16) as u8, (tint >> 8) as u8, tint as u8),
+    };
+    let group = |name: &str, devices: Vec<DeviceTile>| CustomerGroup {
+        name: name.into(),
+        devices: ModelRc::new(VecModel::from(devices)),
+    };
+    let groups = vec![
+        group("Bayview Accounting", vec![
+            tile("846203719", "BOOKKEEPER-PC", "Lenovo ThinkCentre M70q Gen 4", false, 0x3a3f4b),
+            tile("958340176", "PARTNER-LT", "Microsoft Surface Laptop 5", false, 0xb59a90),
+        ]),
+        group("Harbor Logistics", vec![
+            tile("520374681", "DISPATCH-01", "HP EliteDesk 800 G6", true, 0x2c3e6b),
+            tile("735106228", "MANAGER-LT", "Dell Latitude 5440", true, 0xe0a85a),
+            tile("611829045", "WAREHOUSE-TAB", "Microsoft Surface Go 3", false, 0x3a3f4b),
+        ]),
+        group("Smith Dental", vec![
+            tile("184302557", "RECEPTION-PC", "Dell OptiPlex 7010", true, 0xe08a6a),
+            tile("209447813", "DR-SMITH-LAPTOP", "Lenovo ThinkPad T14", true, 0x2c3e6b),
+            tile("377120964", "XRAY-ROOM", "HP ProDesk 400 G7", true, 0x7fb5d0),
+            tile("468593021", "BACK-OFFICE", "Connect once to fill in details", false, 0x8fa898),
+        ]),
+    ];
+    let customers = vec![
+        CustomerItem { id: "".into(), name: "All devices".into(), count: 9 },
+        CustomerItem { id: "c1".into(), name: "Bayview Accounting".into(), count: 2 },
+        CustomerItem { id: "c2".into(), name: "Harbor Logistics".into(), count: 3 },
+        CustomerItem { id: "c3".into(), name: "Smith Dental".into(), count: 4 },
+    ];
+    let admin = AdminDevices::new().unwrap();
+    admin.set_server("vmcloud1.controll.co.za".into());
+    admin.set_server_status(1);
+    admin.set_device_count(9);
+    admin.set_online_count(5);
+    admin.set_customers(ModelRc::new(VecModel::from(customers)));
+    admin.set_groups(ModelRc::new(VecModel::from(groups)));
+    admin.set_customer_names(ModelRc::new(VecModel::from(vec![
+        slint::SharedString::from("Bayview Accounting"),
+        "Harbor Logistics".into(),
+        "Smith Dental".into(),
+    ])));
+    admin.show().unwrap();
+    save_sized(&win, &out.join("slint-admin-devices.png"), 1280, 800);
+
+    admin.set_show_add(true);
+    admin.set_add_id("209 447 813".into());
+    admin.set_add_error("Already in your list as DR-SMITH-LAPTOP.".into());
+    save_sized(&win, &out.join("slint-admin-add-device.png"), 1280, 800);
+
+    admin.set_show_add(false);
+    admin.set_groups(ModelRc::new(VecModel::<CustomerGroup>::default()));
+    admin.set_customers(ModelRc::new(VecModel::from(vec![CustomerItem {
+        id: "".into(),
+        name: "All devices".into(),
+        count: 0,
+    }])));
+    admin.set_device_count(0);
+    admin.set_online_count(0);
+    save_sized(&win, &out.join("slint-admin-empty.png"), 1280, 800);
+    admin.hide().unwrap();
+    drop(admin);
+
+    // ---------- Admin: remote session (a drawn stand-in for the customer's screen) ----------
+    let (rw, rh) = (1600u32, 900u32);
+    let mut px = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(rw, rh);
+    for (i, p) in px.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (i as u32 % rw, i as u32 / rw);
+        let task = y > rh - 48;
+        let window = (200..1100).contains(&x) && (120..640).contains(&y);
+        let bar = window && y < 160;
+        let (r, g, b) = if task {
+            (32, 32, 36)
+        } else if bar {
+            (240, 240, 244)
+        } else if window {
+            (255, 255, 255)
+        } else {
+            (20 + (x * 40 / rw) as u8, 90 + (y * 60 / rh) as u8, 160)
+        };
+        *p = slint::Rgba8Pixel { r, g, b, a: 255 };
+    }
+    let sess = AdminSession::new().unwrap();
+    sess.set_peer_name("RECEPTION-PC".into());
+    sess.set_peer_id_text("184 302 557".into());
+    sess.set_quality("Direct · 30 fps".into());
+    sess.set_remote_w(rw as i32);
+    sess.set_remote_h(rh as i32);
+    sess.set_frame(slint::Image::from_rgba8(px));
+    sess.set_status_title("".into());
+    sess.show().unwrap();
+    save_sized(&win, &out.join("slint-admin-session.png"), 1280, 800);
+
+    sess.set_status_title("Waiting for the customer".into());
+    sess.set_status_text("Ask them to press Accept on their screen.".into());
+    save_sized(&win, &out.join("slint-admin-session-waiting.png"), 1280, 800);
 }

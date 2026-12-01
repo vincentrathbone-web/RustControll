@@ -184,6 +184,33 @@ The prototype lives in `prototype/`. See the README. In short, from `prototype/`
 - **R1 still open:** branded MSI + portable quick-support exe.
 - Unit tests: 7 (`cargo test --release --features slint --lib -- rustcontroll slint_ui`).
 
+### R2 progress (1 Dec 2026)
+
+- ✅ **Admin build:** `cargo build --release --features admin` builds "RustControll Admin" (own config folder `%APPDATA%\RustControll Admin`, may connect out, Slint screens only, no Sciter).
+- ✅ **Device store** `src/admin_store.rs`: a Rust port of the prototype's store, with the same rules and messages. Saved to `%APPDATA%\RustControll Admin\config\devices.json` (atomic save). Each process reloads it from disk before writing, so the Devices window and the session windows never overwrite each other.
+- ✅ **Devices window** (`ui-slint/admin-devices.slint`, `src/slint_ui/admin.rs`): opens with no arguments in admin builds.
+  - Shows customers in the sidebar and tiles grouped by customer.
+  - Add device and New customer dialogs show the store's error messages.
+  - Online dots come from our server every 30 s (`peer_online::query_online_states` on its own thread).
+  - Status bar shows the server status. Double-clicking a tile runs `rustdesk.exe --connect <id>`.
+- ✅ **Session window** (`ui-slint/admin-session.slint`, `src/slint_ui/session.rs`): `SlintSessionHandler` implements `InvokeUiSession`.
+  - Frames: `on_rgba` copies RGBA into a Slint image, dropping frames while one is still pending.
+  - Mouse: moves, clicks and wheel are mapped through the fit-to-window scale.
+  - Keys: Slint key text maps to RustDesk names through `key_name()`. Legacy mode; modifiers travel as flags.
+  - Toolbar: Ctrl+Alt+Del and Disconnect.
+  - Message panel: connecting, waiting for Accept, errors with Try again, and the "insecure connection" prompt with Continue anyway.
+  - On peer info it saves the hostname, user, OS and client version, and starts a session log entry. The entry ends when the window closes.
+- ✅ **Live test on one PC passed:**
+  - The Devices window showed the client as Online.
+  - Double-clicking the tile opened the session window. The client's Accept window appeared; after Accept we saw "Direct · 30 fps", the computer name, and the live remote screen with correct colours.
+  - Device details were saved. Disconnect closed both sides.
+  - Live screenshot: `docs/screens/live-admin-devices.png`. Session captures are not kept, because they show this PC's desktop.
+- ⚠️ **One-PC quirk:** both copies share one ID here, so the server's stored key can mismatch ("pk mismatch, fall back to non-secure"). The session window then asks "Insecure connection… Continue anyway?". On real customer PCs this should not happen.
+- ⚠️ **Not live-tested yet:** mouse and keyboard input (testing on one PC would type into this PC's own desktop). Test with a second PC or VM. Also untested: wheel direction and Ctrl+letter shortcuts.
+- **R2 still open (later):** multi-monitor switch, clipboard, chat in the session window, history screen with CSV export, brand/model details (not in RustDesk's peer info), tile wallpapers, restart remote.
+- Unit tests: 14 (`cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
+- Copies: client `D:\Tools\rc-client\`, admin `D:\Tools\rc-admin2\` (the old Sciter admin-test copy in `D:\Tools\rc-admin\` is no longer needed).
+
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.
 
 **Machine facts (30 Nov 2026)**
