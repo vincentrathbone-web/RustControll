@@ -41,6 +41,37 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
    - **Pane is a web page:** an embedded WebView2 page (the user's choice, an exception to "Slint only" for this pane).
    - **Safety rule:** the page can only ask the app to run a tool by its id. The app downloads the script and signature, checks the signature, shows the customer what will run, and asks Windows for admin rights (UAC, the customer clicks Yes).
    - **Mock-up (2 Dec 2026):** https://claude.ai/artifact/99vfCHyDvczMPjnJAULcic (Design canvas, clickable; built-in terminal under the tool details added at the user's request, like mas-toolkit's live log; each tool has a "Show command line" switch: off shows a status card built from `STATUS Label=Value|ok|warn|bad` lines, like mas-toolkit's Status view; second artboard "Tools studio" is the editor for the private tools repo with Sign and publish). Waiting for the user's feedback, then build: private tools repo + publish/sign script, WebView2 pane, app-side runner with signature check and UAC.
+   - **Tools repo and studio (built 2 Dec 2026):**
+     - **Repo:** private repo `D:\VS Code\RustControll-Tools` (GitHub `vincentrathbone-web/RustControll-Tools`, may go public later). It has:
+       - the format spec `SPEC.md` (the client pane must follow it)
+       - the web Tools studio (`studio/`)
+       - the Rust engine `rctools` (`engine/`: serve, check, build, verify, run)
+       - 13 Windows tools in `packs/windows/<category>/<tool>/`
+     - **Studio:** start it with `rctools serve`, at `http://127.0.0.1:8770/`.
+     - **User's later choices (don't re-ask):**
+       - The studio must be web-based and self-hostable for any admin.
+       - The layout is OS first, then category; Linux and Android packs come later.
+       - The client trusts a list of keys (today only `UPDATE_PUB_KEY`).
+       - Phase 1 is the 13 canvas tools. Next: Defender, specs, drivers, Wi-Fi speed and channels, Store apps, McAfee removal, Office edition.
+   - **What the client pane needs:**
+     - **Download:** `https://rust.controll.co.za/tools/tools.json` and `tools.json.sig`.
+     - **Signature:** Base64 Ed25519 over the exact bytes of `tools.json`, the same scheme as `update.json.sig`. Check it with `UPDATE_PUB_KEY`; `verify_manifest`'s check can be reused.
+     - **Bundle checks:** refuse a `serial` lower than the last one seen. Each tool has `script.path` (relative to `/tools/`) and `script.sha256`; check the hash before showing or running the script.
+     - **Run:** `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '<file>'"`. Elevate when `admin` is true.
+     - **Inputs:** pass them as `RC_INPUT_<ID>` environment variables, never pasted into the script.
+     - **Output lines to act on:**
+       - `STATUS Label=Value|ok|warn|bad` (a status-card row; split on the first `=` and the last `|`)
+       - `PROGRESS n [text]`
+       - `RESULT ok|warn|fail msg`
+       - `LINK Label=https://…`
+       - `REBOOT`
+     - **Display:** `show_command_line` false = status card, true = live terminal. Strip `\0` from output (sfc and dism print UTF-16).
+     - **Reference code:** `engine/src/run.rs` (runner and UAC log-follow) and `studio/app.js` `ingest()` (line parsing).
+   - **Bundle:** signed with the update key and verified against `UPDATE_PUB_KEY`; it is in `website/public/tools/` (`website/.gitattributes` keeps its bytes exact). **Not deployed yet**; deploy needs the user's OK (`cd website`, then `npm run deploy`).
+   - **Tested:**
+     - On this PC: Check licence status, Check disk health, Test the connection, Show recent errors (live, from the studio too).
+     - Safety: a wrong key or a changed script is rejected; the studio API refuses calls without its token or with a foreign Host.
+   - **Not tested:** the UAC path, and every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, edition change).
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
 ## To-do list (2 Dec 2026; tick here and in the roadmap)

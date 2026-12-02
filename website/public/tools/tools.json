@@ -1,0 +1,387 @@
+{
+  "format": 1,
+  "publisher": "Controll IT Services",
+  "serial": 1796237211,
+  "generated": "2026-12-02T18:46:51Z",
+  "categories": [
+    {
+      "os": "windows",
+      "id": "licence",
+      "name": "Licence",
+      "order": 1
+    },
+    {
+      "os": "windows",
+      "id": "repair",
+      "name": "Repair",
+      "order": 2
+    },
+    {
+      "os": "windows",
+      "id": "network",
+      "name": "Network",
+      "order": 3
+    },
+    {
+      "os": "windows",
+      "id": "office",
+      "name": "Office & editions",
+      "order": 4
+    }
+  ],
+  "tools": [
+    {
+      "os": "windows",
+      "category": "licence",
+      "id": "licence.check-status",
+      "name": "Check licence status",
+      "description": "Shows whether Windows and Office are activated.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Reads the Windows licence",
+        "Reads the Office licence, if Office is installed",
+        "Changes nothing on this PC"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/licence/check-status/script.ps1",
+        "sha256": "475f197cfd468e5e3ca1a68754f986b95ece56e810144c243277fa0f6fa550ab"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "licence",
+      "id": "licence.firmware-key",
+      "name": "Activate with this PC's own key",
+      "description": "Uses the Windows key the maker built into this PC.",
+      "duration": "1 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Reads the key stored in the PC's firmware",
+        "Installs it and activates with Microsoft",
+        "Stops if this PC has no built-in key"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/licence/firmware-key/script.ps1",
+        "sha256": "5174051044bf81b80fda75584f3f2c06b84ffec6205fc11b7aca85dbee185219"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "licence",
+      "id": "licence.product-key",
+      "name": "Enter a product key",
+      "description": "Activates Windows with a key you bought.",
+      "duration": "1 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Installs the key you type",
+        "Activates with Microsoft"
+      ],
+      "inputs": [
+        {
+          "id": "PRODUCT_KEY",
+          "label": "Product key",
+          "type": "text",
+          "placeholder": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+          "pattern": "^([A-Za-z0-9]{5}-){4}[A-Za-z0-9]{5}$",
+          "required": true,
+          "secret": true
+        }
+      ],
+      "script": {
+        "path": "windows/licence/product-key/script.ps1",
+        "sha256": "429148ad3f396820fd9445489ecfe5e7490b99edb3bd946aaf35aad755b2242c"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "network",
+      "id": "network.flush-dns",
+      "name": "Clear the DNS cache",
+      "description": "Helps when websites won't load after a change.",
+      "duration": "Seconds",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 2,
+      "steps": [
+        "Empties the list of remembered web addresses",
+        "Windows looks them up again the next time"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/network/flush-dns/script.ps1",
+        "sha256": "92806296306791bb7c9e113c9df0f4de575fa3cc9092a4ef667383065def63b1"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "network",
+      "id": "network.reset",
+      "name": "Reset the network",
+      "description": "Resets Winsock and IP settings. Needs a restart.",
+      "duration": "1 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": true,
+      "version": 1,
+      "steps": [
+        "Resets Winsock",
+        "Resets the IP settings",
+        "Clears the DNS cache",
+        "Asks for a restart at the end"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/network/reset/script.ps1",
+        "sha256": "68ab1304b4093e04250f640e6e0b6081b8fb4139868b80787f737a0f26d1fbd0"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "network",
+      "id": "network.test-connection",
+      "name": "Test the connection",
+      "description": "Checks the adapter, router, DNS and internet.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 2,
+      "steps": [
+        "Checks the network adapter",
+        "Pings the router",
+        "Looks up a web address and opens a Microsoft test page",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/network/test-connection/script.ps1",
+        "sha256": "e3de95b7c6f6552b8a31d6e6d870685fe7d72e7cbfe8b673a1840605369f0546"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "office",
+      "id": "office.install-m365",
+      "name": "Install Microsoft 365",
+      "description": "Downloads Office from Microsoft with its own installer.",
+      "duration": "10–30 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Downloads Microsoft's Office Deployment Tool and checks Microsoft's signature on it",
+        "Installs the Microsoft 365 apps you pick, in this PC's language",
+        "You sign in with your Microsoft account afterwards to activate"
+      ],
+      "inputs": [
+        {
+          "id": "PRODUCT",
+          "label": "Which Microsoft 365",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "value": "O365BusinessRetail",
+              "label": "Microsoft 365 Business (Standard / Premium / Apps for business)"
+            },
+            {
+              "value": "O365HomePremRetail",
+              "label": "Microsoft 365 Personal or Family"
+            },
+            {
+              "value": "O365ProPlusRetail",
+              "label": "Microsoft 365 Apps for enterprise"
+            }
+          ]
+        }
+      ],
+      "script": {
+        "path": "windows/office/install-m365/script.ps1",
+        "sha256": "8c06a47ff7ad96ca88bdb1663487f418628a347a7161b9e12736c582faef6be0"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "office",
+      "id": "office.windows-edition",
+      "name": "Change Windows edition",
+      "description": "Upgrades Home to Pro with a key you bought.",
+      "duration": "5 min + restart",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": true,
+      "version": 1,
+      "steps": [
+        "Checks which editions this PC can move to",
+        "Upgrades with the key you type",
+        "Windows restarts to finish the upgrade"
+      ],
+      "inputs": [
+        {
+          "id": "PRODUCT_KEY",
+          "label": "Product key for the new edition",
+          "type": "text",
+          "placeholder": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+          "pattern": "^([A-Za-z0-9]{5}-){4}[A-Za-z0-9]{5}$",
+          "required": true,
+          "secret": true
+        }
+      ],
+      "script": {
+        "path": "windows/office/windows-edition/script.ps1",
+        "sha256": "6a1172fc5830e79ab3bc203999a272ee9cb9863dd88aa5c67b9df289da7c0fd4"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "repair",
+      "id": "repair.disk-health",
+      "name": "Check disk health",
+      "description": "Reads each drive's health and free space.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Reads the health each drive reports",
+        "Shows free space on each drive",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/repair/disk-health/script.ps1",
+        "sha256": "901126f704bda05f8fb2f01744cf343e23b0b077f5c202164ec25d848aad3e01"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "repair",
+      "id": "repair.recent-errors",
+      "name": "Show recent errors",
+      "description": "Lists errors Windows logged in the last 24 hours.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": true,
+      "changes": false,
+      "reboot": false,
+      "version": 2,
+      "steps": [
+        "Reads the System and Application logs",
+        "Shows the last 24 hours of errors",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/repair/recent-errors/script.ps1",
+        "sha256": "8b8f2ef0b88774540fa3e37964c19488ce0e07798b628b2286807ea51c2f2de1"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "repair",
+      "id": "repair.system-files",
+      "name": "Check system files",
+      "description": "Finds and repairs damaged Windows files (SFC).",
+      "duration": "10–20 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Scans every protected Windows file",
+        "Replaces damaged ones from a good copy",
+        "Saves a report in CBS.log"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/repair/system-files/script.ps1",
+        "sha256": "028c6049713b11742f5f48ea66de4614f895ab2024a28f9a46cce179ab29e359"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "repair",
+      "id": "repair.windows-image",
+      "name": "Repair the Windows image",
+      "description": "Fixes the store that SFC repairs from (DISM).",
+      "duration": "10–30 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Checks the Windows component store",
+        "Downloads good copies from Windows Update if needed",
+        "Run \"Check system files\" afterwards"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/repair/windows-image/script.ps1",
+        "sha256": "3f318972da0e83726e65b223e35533c04594ffefc91374e48768a95052e982a1"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "repair",
+      "id": "repair.windows-update-reset",
+      "name": "Reset Windows Update",
+      "description": "Clears stuck updates and restarts the update services.",
+      "duration": "2–5 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Stops the update services",
+        "Renames the update download folders (kept as a backup)",
+        "Starts the services again"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/repair/windows-update-reset/script.ps1",
+        "sha256": "f6f1569cab1c7270fdc2e8d6cb860696d68ebe36897ff7910d07f528edc26436"
+      },
+      "list": null
+    }
+  ]
+}

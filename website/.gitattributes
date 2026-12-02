@@ -1,0 +1,2 @@
+# Signed tools bundle: keep the exact bytes (script hashes are signed).
+public/tools/** -text
