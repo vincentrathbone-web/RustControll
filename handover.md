@@ -214,6 +214,7 @@ Needs the user:
   - Harmless log noise: IPv6 STUN errors (no IPv6 on this network).
   - Live windows were captured later (R1/R2, `docs/screens/live-*.png`). A real remote session between two PCs is still not done.
 - ⏸️ **GitHub Actions: the user said "Not now" (1 Dec 2026).** Leave Actions off; build on this PC. Don't ask again unless the user brings it up. When turned on: disable RustDesk's own workflows first, keep only `rustcontroll-windows.yml`.
+  - **2 Dec 2026:** Actions had in fact been on (every push and tag started RustDesk's workflows, which failed and emailed the user). The user chose "Turn Actions off": the repo setting is now off (`gh api repos/vincentrathbone-web/RustControll/actions/permissions` shows `"enabled":false`). The workflow files stay in the repo.
 - **R0 left open:** exe name (packaging) and Actions (paused). Icons are done (Branding).
 ### R1 progress (1 Dec 2026)
 
