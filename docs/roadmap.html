@@ -98,7 +98,7 @@ footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line)
 
 <script>
 // ===== Edit this data to tick tasks (done: true). Percentages are worked out from it. =====
-const UPDATED = '1 Dec 2026';
+const UPDATED = '2 Dec 2026';
 const GROUPS = [
   { name: 'Planning', targets: [
     { name: 'Plan and design', tasks: [
@@ -170,7 +170,7 @@ const GROUPS = [
       ['Server address and key built into the app', true],
       ['App name and company ID changed', true],
       ['Program and tray icons changed', true],
-      ['Exe name changed (still rustdesk.exe)', false],
+      ['Exe names: RustControll.exe and RustControllAdmin.exe', true],
       ['Slint build option and first window', true],
       ['First build connects to our server', true],
       ['Automatic builds on GitHub Actions', false],
@@ -179,7 +179,10 @@ const GROUPS = [
       ['Home, Accept and Connected screens', true],
       ['Accept window tested live through our server', true],
       ['Receive-only lock', true],
-      ['Branded MSI and portable quick-support exe', false],
+      ['Portable quick-support exe (runs without installing)', true],
+      ['Install on this PC: Windows service, shortcuts, uninstall', true],
+      ['Unsigned MSIX for side-loading (Windows 11, admin)', true],
+      ['Update an installed copy through the installer', false],
       ['RustDesk and Slint credits', true],
     ]},
     { name: 'R2 · Admin app and remote view in Slint', tasks: [
@@ -202,7 +205,7 @@ const GROUPS = [
       ['Client sends Windows version, brand, model and wallpaper', true],
       ['Device details screen', true],
       ['Session log, notes and CSV export', true],
-      ['Wallpaper when the client runs as a service (MSI)', false],
+      ['Wallpaper when the client runs as a service', true],
     ]},
     { name: 'R5 · Polish, signing and first customers', tasks: [
       ['Update check from GitHub Releases with own signing key', true],

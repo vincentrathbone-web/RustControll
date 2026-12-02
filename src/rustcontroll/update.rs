@@ -134,30 +134,37 @@ pub fn check(current: &str, admin: bool) -> ResultType<Option<Available>> {
     }))
 }
 
+/// Downloads the new exe and checks it against the signed manifest.
+pub fn download(a: &Available) -> ResultType<Vec<u8>> {
+    let data = get(&client()?, &a.url)?;
+    let hash: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
+    if hash != a.sha256 {
+        bail!("the download is damaged (checksum does not match)");
+    }
+    Ok(data)
+}
+
 /// Downloads and checks the new exe, then starts a helper that swaps it in once this
 /// process (and any other window of the same exe) has closed, and starts it again.
 /// The caller must exit right after this returns Ok.
 #[cfg(windows)]
 pub fn download_and_install(a: &Available) -> ResultType<()> {
     use std::os::windows::process::CommandExt;
-    let data = get(&client()?, &a.url)?;
-    let hash: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
-    if hash != a.sha256 {
-        bail!("the download is damaged (checksum does not match)");
-    }
     let exe = std::env::current_exe()?;
-    let dir = std::env::temp_dir().join("RustControll-update");
-    std::fs::create_dir_all(&dir)?;
-    let new = dir.join(&a.name);
-    std::fs::write(&new, &data)?;
     // Program Files needs admin rights and the service holds the exe: let the installer upgrade.
-    if crate::rustcontroll::install::is_installed_copy() {
-        if !crate::rustcontroll::install::start_elevated(&new)? {
+    use crate::rustcontroll::install;
+    if install::is_installed_copy() {
+        if !install::elevate_and_reopen(&exe, install::UPDATE)? {
             bail!("Windows did not allow the update to install");
         }
         log::info!("Update {} handed to the installer", a.version);
         return Ok(());
     }
+    let data = download(a)?;
+    let dir = std::env::temp_dir().join("RustControll-update");
+    std::fs::create_dir_all(&dir)?;
+    let new = dir.join(&a.name);
+    std::fs::write(&new, &data)?;
     let script = dir.join("install.cmd");
     std::fs::write(
         &script,

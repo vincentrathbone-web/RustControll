@@ -13,19 +13,19 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 - **History:** first a TypeScript + Vite prototype with a fake engine (`prototype/`, finished), then the real app (R0–R5).
 - **Design canvas:** https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf
 
-## Current state (1 Dec 2026)
+## Current state (2 Dec 2026)
 
 - **Version:** `VERSION = "0.5.1"` in `src/rustcontroll.rs`. Latest commit on `master` is pushed to GitHub.
 - **Release:** v0.5.1 on GitHub is a **test release** ("RustControll 0.5.1 (test)", notes say "Not for customers yet") but GitHub marks it "Latest", and the website's download button points to releases/latest. It was built **before** the branding and the shield logo. The next release must bump `VERSION` (e.g. 0.5.2) so installed copies see it.
-- **Unit tests:** 24 pass (re-run 2 Dec 2026; `cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
-- **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding.
-- **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, export "Open the folder", Remove device. Nothing has been tested between two real PCs yet.
-- **Not built:** MSI / portable exe and the exe name (still `rustdesk.exe`), service mode (and the wallpaper under SYSTEM), file delete/rename/multi-select, multi-monitor switching, clipboard work, website host, pilot. v2: unattended access, "Request help".
+- **Unit tests:** 27 pass (2 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
+- **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding. **Packaging (2 Dec 2026):** Install on this PC (service), a session through the service, wallpaper under SYSTEM, uninstall, the unsigned MSIX.
+- **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, export "Open the folder", Remove device, updating an **installed** copy (`--rc-update`, needs a new release). Nothing has been tested between two real PCs yet.
+- **Not built:** file delete/rename/multi-select, multi-monitor switching, clipboard work, website host, pilot. v2: unattended access, "Request help".
 
 ## Plan (next steps, in order)
 
 1. **Second-PC test** (a second PC or VM): mouse, keyboard, wheel, Ctrl+letter shortcuts, Restart, and a real two-PC session. Also try "Open the folder" and Remove device.
-2. **Packaging (in progress, see "Packaging" below).** User's choices (2 Dec 2026, don't re-ask): built-in installer exe **and** an unsigned side-loadable MSIX (no MSI); installed client runs as a Windows service; names `RustControll.exe` and `RustControllAdmin.exe`.
+2. **Packaging: done and live-tested (see "Packaging" below).** Left: test updating an installed copy with the next release. User's choices (2 Dec 2026, don't re-ask): built-in installer exe **and** an unsigned side-loadable MSIX (no MSI); installed client runs as a Windows service; names `RustControll.exe` and `RustControllAdmin.exe`.
 3. **First branded release** (0.5.2 or later), replacing the v0.5.1 test release as "Latest".
 4. **File transfer and session extras:** delete, rename, multi-select; multi-monitor switching; clipboard.
 5. **Website:** choose a host and put `website/` live.
@@ -323,13 +323,17 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
   - The Controll company logo (`res/brand/logo.png`) is no longer shown in the apps. It stays in the repo as the company asset.
 - ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
 
-### Packaging (2 Dec 2026, in progress: written, NOT live-tested)
+### Packaging (2 Dec 2026, done and live-tested on one PC)
 
-- Client installer: "Install on this PC" on Home (`src/slint_ui/install_ui.rs`, `src/rustcontroll/install.rs`) uses RustDesk's `--silent-install`. `stage()` (hook in `src/main.rs`) first copies the exe alone to `%TEMP%\RustControll-install`, because RustDesk's installer copies the whole folder it runs from. The admin app can't install (`disable-installation`).
-- Updates: an installed copy updates through the elevated installer (`update.rs`); an MSIX copy skips the update check. Wallpaper under SYSTEM reads the signed-in user's `TranscodedWallpaper` (`device_info.rs`). `tools/release-sign` uses stable names.
-- MSIX: `tools/make-msix.ps1`. The pack step works, but a normal user's install fails with 0x80073D2B. Microsoft: Windows 11, admin PowerShell with `-AllowUnsigned`, for testing only. The admin install is not tried yet.
-- Build profile `release-fast` in `Cargo.toml` (thin LTO, 16 codegen units): `cargo build --profile release-fast --features slint` gives `target\release-fast\rustdesk.exe`. Client, first build: 10 min 49 s, 54.7 MB (Full: 13 min 58 s, 48.1 MB). Full stays for customer releases.
-- The client compiles with these changes. The admin build was interrupted, and the new unit test has not been run. **Next:** build the admin, run the tests, then live-test install, service, update, uninstall and the MSIX (the user approves the UAC prompts).
+- **Names:** `RustControll.exe` (client; it must keep this name to install) and `RustControllAdmin.exe`. Local copies: `D:\Tools\rc-client\RustControll.exe`, `D:\Tools\rc-admin2\RustControllAdmin.exe`. `tools/release-sign` uses these names.
+- **Install on this PC** (Home link; `src/slint_ui/install_ui.rs`, `src/rustcontroll/install.rs`, hook in `src/main.rs`): one UAC prompt. `stage()` writes the exe alone into `%ProgramFiles%\RustControll-install` (admin-only folder) and runs RustDesk's `--silent-install` from there, because RustDesk's installer copies the whole folder it runs from. The staging folder is set to be deleted at the next restart. RustDesk's installer kills every RustControll.exe, so a hidden PowerShell helper (`reopen_script`) waits for the new exe and the running service, then opens the installed window (about 30 s). The admin app can't install (`disable-installation`).
+- **Tested OK:** only the exe is copied (hash matches); service `RustControll` runs as LocalSystem, auto start; same ID after install; the installed Home has no Install link; shortcuts, firewall rules and Apps entry; a full session through the service (Accept, Direct, 23 fps); wallpaper read as SYSTEM (the signed-in user's `TranscodedWallpaper`); uninstall removes it all and keeps user settings; the installed window opens by itself.
+- **MSIX** (`tools/make-msix.ps1`): Windows 11 only. Install from an admin PowerShell with `Add-AppxPackage -AllowUnsigned` (a normal user gets 0x80073D2B). `Remove-AppxPackage` works without admin. Tested OK: installs, shows Ready, same ID, no Install link, a session works (Direct, 20 fps). An MSIX copy skips the update check; it is updated by a new package. Microsoft says unsigned packages are for testing.
+- **Updates:** a portable copy swaps itself as before. An installed copy runs `--rc-update` elevated: it fetches and checks the signed release itself and reinstalls through the staging folder. **Not tested yet:** it needs a newer release on GitHub.
+- **Known limits:** the Apps list shows version 1.5.3 and publisher "RustControll" (RustDesk's installer uses its own version); uninstall leaves `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\SoftwareSASGeneration=1` (RustDesk never removes it); the service's log is under `C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustControll\log\` (admin to read).
+- **Lessons:** in PowerShell, built-in aliases beat functions with the same name (`R` = Invoke-History), so use Verb-Noun names; a `try {}` block can't be piped; check a script's syntax before running it elevated. On one PC, answer "Insecure connection… Continue anyway?" within 30 s, or the service drops the login.
+- **Build profile** `release-fast` in `Cargo.toml` (thin LTO, 16 codegen units): about 6–8 min per build after the first (client 54.7 MB, admin 57.5 MB). Full `--release` (about 14 min, 48.1 MB) stays for customer releases.
+- **Next:** test `--rc-update` with the first branded release (plan item 3).
 - Defender exclusions (user approved): `D:\VS Code\RustControll\target`, `D:\Dev\toolshed\cargo\registry` and `...\git`.
 - Disk clean-up (2 Dec 2026, user approved): deleted `target\release`, vcpkg `downloads`/`buildtrees`/`packages` (kept `installed`), and the old test copies `rc-update-test`, `rc-admin`, `msix-test`, `sciter`, `rc-client\rustdesk.exe`. D: went from 6.6 to 24.7 GB free. Still large: `tools\slint-snapshot\target` (7.3 GB, kept by choice) and the shared `D:\Dev\toolshed` (left alone by choice). The next Full release build starts from scratch.
 
@@ -344,7 +348,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 - ✅ Server setup details (IP address, hosting panel, firewall) were removed from this file and from its git history (2 Dec 2026). The old commits were rewritten and force-pushed, and tag v0.5.1 moved to its rewritten commit. The removed notes are saved privately at `D:\Tools\rc-server-notes.md`. GitHub may still serve the old commits by their exact old IDs until it cleans them up.
 
 **How to make a release (manual, Actions are off)**
-1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`--features slint`) and copy its `target\release\rustdesk.exe` somewhere. Then build the admin (`--features admin`).
+1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`cargo build --release --features slint`) and copy `target\release\rustdesk.exe` to `RustControll.exe`. Then build the admin (`--features admin`) and copy it to `RustControllAdmin.exe`. Optional: `tools/make-msix.ps1` for the MSIX.
 2. `tools\release-sign\target\release\release-sign.exe sign D:\Tools\rc-signing\update-key.secret <version> <client.exe> <admin.exe> <out-dir> "<notes>"`
 3. Create a GitHub release tagged `v<version>` and upload all four files from `<out-dir>` (two exes, `update.json`, `update.json.sig`).
 

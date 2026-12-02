@@ -19,12 +19,14 @@ Read these first, in this order:
 
 ```powershell
 $env:VCPKG_ROOT = 'D:\Tools\vcpkg'; $env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
-cargo build --release --features slint    # client  -> copy to D:\Tools\rc-client\
-cargo build --release --features admin    # admin   -> copy to D:\Tools\rc-admin2\
-cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui
+cargo build --profile release-fast --features slint   # client -> D:\Tools\rc-client\RustControll.exe
+cargo build --profile release-fast --features admin   # admin  -> D:\Tools\rc-admin2\RustControllAdmin.exe
+cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui
 ```
 
-- Builds take 13–32 minutes: run them in the background.
+- Use `release-fast` (in `target\release-fast\`) for day-to-day builds: about 6–8 minutes each. Use `--release` (full LTO, 14–30 minutes) only for customer releases, and check that build once before publishing.
+- Run builds in the background. The client must be named `RustControll.exe`, or the built-in installer won't recognise it.
+- Testing install, uninstall or MSIX needs the user to approve admin (UAC) prompts. Keep them few, and check a command's syntax before running it elevated.
 - If a build says `TARGET = x86_64-pc-windows-gnu`, the local `rustup override set stable-x86_64-pc-windows-msvc` is missing.
 - Live test on one PC: [tools/live-test/README.md](tools/live-test/README.md) (admin first, then client).
 - New images need `git add -f` (the upstream `.gitignore` ignores `*png` and `*svg`).

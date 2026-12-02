@@ -24,7 +24,7 @@ pub fn wire(window: &ClientHome) {
         w.set_install_status("".into());
         let weak = w.as_weak();
         std::thread::spawn(move || {
-            let result = install::start_elevated(&exe).and_then(|started| {
+            let result = install::elevate_and_reopen(&exe, install::SILENT_INSTALL).and_then(|started| {
                 if !started {
                     return Ok("The install was cancelled.".to_owned());
                 }
@@ -32,9 +32,7 @@ pub fn wire(window: &ClientHome) {
                 while Instant::now() < deadline {
                     std::thread::sleep(Duration::from_secs(1));
                     if install::install_finished() {
-                        // Give the service a moment to start its server before we hand over.
-                        std::thread::sleep(Duration::from_secs(3));
-                        install::open_installed()?;
+                        // The helper opens the installed copy.
                         std::process::exit(0);
                     }
                 }

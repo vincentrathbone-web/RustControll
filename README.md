@@ -30,6 +30,9 @@ There are two apps, built from this one repo:
 - ✅ Sends its Windows version, brand, model and a small copy of the wallpaper to the admin app on each connect.
 - ✅ "How does this work?" help panel (5 steps) and a Credits panel (RustDesk AGPL notice, source link, Slint notice).
 - ✅ Update card when a newer signed release exists. Nothing installs without a click.
+- ✅ Runs straight from the download (portable quick support), or **"Install on this PC"** on Home: one admin prompt, then it runs as a Windows service, starts with Windows, has shortcuts and an uninstall entry, keeps the same ID, and opens the installed window by itself. IT staff can use `RustControll.exe --silent-install`.
+- ✅ When it runs as a service, the wallpaper still comes from the signed-in user.
+- ✅ Unsigned **MSIX** package for side-loading (`tools/make-msix.ps1`). It needs Windows 11 and an admin PowerShell (`Add-AppxPackage -AllowUnsigned`), runs like the portable exe, and is updated by installing a newer package.
 
 ### Admin app (your side)
 
@@ -54,11 +57,10 @@ There are two apps, built from this one repo:
 - ❌ Mouse and keyboard control, wheel direction and Ctrl+letter shortcuts (testing on one PC would type into this PC itself).
 - ❌ Restart the customer's PC (would restart this PC).
 - ❌ "Open the folder" after a CSV export, and Remove device.
+- ❌ Updating an **installed** copy (it goes through the installer with an admin prompt; needs a new release to test).
 
 ### Not built yet
 
-- ❌ Installer (MSI) and a portable quick-support exe. The exe is still named `rustdesk.exe`.
-- ❌ Running as a Windows service (and the wallpaper when running as SYSTEM).
 - ❌ Delete, rename and multi-select in file transfer. Multi-monitor switching. Clipboard work.
 - ❌ Public website host and a pilot with real customers.
 - Later (version 2): unattended access (only if the customer turns it on) and a "Request help" button.
@@ -70,16 +72,19 @@ Needs Rust (MSVC toolchain), Visual Studio Build Tools 2022, LLVM 15 and vcpkg w
 ```powershell
 $env:VCPKG_ROOT = 'D:\Tools\vcpkg'
 $env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
-cargo build --release --features slint    # client
-cargo build --release --features admin    # admin
+cargo build --profile release-fast --features slint    # client, for testing
+cargo build --profile release-fast --features admin    # admin, for testing
+cargo build --release --features slint                 # client, for a customer release
+cargo build --release --features admin                 # admin, for a customer release
 ```
 
-Both write `target\release\rustdesk.exe`, so copy the first one away before building the second. A build takes 15 to 30 minutes.
+- Each build writes `rustdesk.exe` (in `target\release-fast\` or `target\release\`), so copy the first one away before building the second. Name the copies `RustControll.exe` and `RustControllAdmin.exe`. The client needs that name to install.
+- `release-fast` (thin LTO, all CPU cores) takes about 6–8 minutes after the first build. The full `release` build takes about 14–30 minutes and gives the smallest, fastest exe.
 
 ## Test
 
 ```powershell
-cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui
+cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui
 ```
 
 - Unit tests: the device store, CSV, version compare, release signatures and key mapping.
@@ -90,13 +95,14 @@ cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui
 
 ```
 src/rustcontroll.rs          branding, built-in server, version, receive-only lock
-src/rustcontroll/            device_info.rs (Windows/brand/model/wallpaper), update.rs (update check)
+src/rustcontroll/            device_info.rs (Windows/brand/model/wallpaper), update.rs (update check), install.rs (install, MSIX checks)
 src/slint_ui.rs              picks the window for each mode
-src/slint_ui/                admin.rs (Devices, details, export), session.rs, files.rs, cm.rs (Accept), updates.rs
+src/slint_ui/                admin.rs (Devices, details, export), session.rs, files.rs, cm.rs (Accept), updates.rs, install_ui.rs
 src/admin_store.rs           customers, devices, session log, CSV (saved under %APPDATA%\RustControll Admin)
 ui-slint/                    the Slint screens and theme
 res/brand/                   logos; tools/make-icons.ps1 makes the exe and tray icons
 tools/release-sign/          signs a release (update.json + .sig)
+tools/make-msix.ps1          makes the unsigned MSIX
 tools/live-test/             one-PC live test helpers
 website/                     download page, help guide and help.pdf
 prototype/                   the earlier TypeScript prototype (fake engine, browser tests)

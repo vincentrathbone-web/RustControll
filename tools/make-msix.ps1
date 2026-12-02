@@ -4,6 +4,7 @@
 # Install (Windows 11 only), in PowerShell run as administrator (an unsigned package with an exe
 # is installed for all users, so a normal user gets error 0x80073D2B):
 #   Add-AppxPackage -Path RustControll-0.6.0.msix -AllowUnsigned
+# Remove (no admin needed): Get-AppxPackage ControllITServices.RustControll | Remove-AppxPackage
 # Microsoft meant unsigned packages for testing, not wide distribution; signing needs a certificate.
 # The package runs like the portable exe (no Windows service) and is updated by installing a newer package.
 param(
