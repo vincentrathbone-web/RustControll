@@ -16,7 +16,7 @@ There are two apps, built from this one repo:
 - Releases: https://github.com/vincentrathbone-web/RustControll/releases
 - Screens: [docs/screens/](docs/screens/)
 
-> **Status:** test builds only. Not yet given to customers. Everything below marked ✅ was tested live, but on **one PC** (admin and client side by side). A test between two real PCs is still to do.
+> **Status:** first branded release, [0.5.2](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.5.2). Not yet given to customers. Everything below marked ✅ was tested live, but on **one PC** (admin and client side by side). A test between two real PCs is still to do.
 
 ## Features
 
@@ -29,7 +29,7 @@ There are two apps, built from this one repo:
 - ✅ Receive only: connect, file transfer and other outgoing modes are refused.
 - ✅ Sends its Windows version, brand, model and a small copy of the wallpaper to the admin app on each connect.
 - ✅ "How does this work?" help panel (5 steps) and a Credits panel (RustDesk AGPL notice, source link, Slint notice).
-- ✅ Update card when a newer signed release exists. Nothing installs without a click.
+- ✅ Update card when a newer signed release exists. Nothing installs without a click. An installed copy updates through the installer (one admin prompt), and the Windows Apps list shows our version and "Controll IT Services".
 - ✅ Runs straight from the download (portable quick support), or **"Install on this PC"** on Home: one admin prompt, then it runs as a Windows service, starts with Windows, has shortcuts and an uninstall entry, keeps the same ID, and opens the installed window by itself. IT staff can use `RustControll.exe --silent-install`.
 - ✅ When it runs as a service, the wallpaper still comes from the signed-in user.
 - ✅ Unsigned **MSIX** package for side-loading (`tools/make-msix.ps1`). It needs Windows 11 and an admin PowerShell (`Add-AppxPackage -AllowUnsigned`), runs like the portable exe, and is updated by installing a newer package.
@@ -58,8 +58,6 @@ There are two apps, built from this one repo:
 - ❌ Restart the customer's PC (would restart this PC).
 - ❌ Copy and paste of text between the two PCs (RustDesk's engine, on when the customer leaves "Share the clipboard" on). On one PC the logs show text going from the admin to the customer; both PCs share one clipboard there, so the full check needs a second PC.
 - ❌ "Open the folder" after a CSV export, and Remove device.
-- ❌ The Windows Apps list showing our version and publisher (the service fixes it when it starts; needs an install test).
-- ❌ Updating an **installed** copy (it goes through the installer with an admin prompt; needs a new release to test).
 
 ### Not built yet
 

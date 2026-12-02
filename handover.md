@@ -15,8 +15,8 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 
 ## Current state (2 Dec 2026)
 
-- **Version:** `VERSION = "0.5.1"` in `src/rustcontroll.rs`. Latest commit on `master` is pushed to GitHub.
-- **Release:** v0.5.1 on GitHub is a **test release** ("RustControll 0.5.1 (test)", notes say "Not for customers yet") but GitHub marks it "Latest", and the website's download button points to releases/latest. It was built **before** the branding and the shield logo. The next release must bump `VERSION` (e.g. 0.5.2) so installed copies see it.
+- **Version:** `VERSION = "0.5.2"` in `src/rustcontroll.rs`. Latest commit on `master` is pushed to GitHub.
+- **Release:** v0.5.2 "RustControll 0.5.2" is the first branded release and GitHub's Latest (2 Dec 2026): `RustControll.exe`, `RustControllAdmin.exe`, `RustControll-0.5.2.msix`, `update.json`, `update.json.sig`. Files in `D:Toolsc-release-0.5.2signed`. The v0.5.1 test release and its tag were deleted (user's choice).
 - **Unit tests:** 27 pass (2 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
 - **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding. **Packaging (2 Dec 2026):** Install on this PC (service), a session through the service, wallpaper under SYSTEM, uninstall, the unsigned MSIX.
 - **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, export "Open the folder", Remove device, updating an **installed** copy (`--rc-update`, needs a new release). Nothing has been tested between two real PCs yet.
@@ -26,7 +26,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 
 1. **Second-PC test** (a second PC or VM): mouse, keyboard, wheel, Ctrl+letter shortcuts, Restart, and a real two-PC session. Also try "Open the folder" and Remove device.
 2. **Packaging: done and live-tested (see "Packaging" below).** Left: test updating an installed copy with the next release. User's choices (2 Dec 2026, don't re-ask): built-in installer exe **and** an unsigned side-loadable MSIX (no MSI); installed client runs as a Windows service; names `RustControll.exe` and `RustControllAdmin.exe`.
-3. **First branded release** (0.5.2 or later), replacing the v0.5.1 test release as "Latest".
+3. **First branded release: done** (v0.5.2, 2 Dec 2026).
 4. **File transfer and session extras:** delete, rename, multi-select; multi-monitor switching; clipboard.
 5. **Website:** choose a host and put `website/` live.
 6. **Pilot** with one or two customers.
@@ -35,15 +35,15 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 ## To-do list (2 Dec 2026; tick here and in the roadmap)
 
 Can be done on this PC:
-- [ ] Apps list: show our version (not 1.5.3) and publisher "Controll IT Services" after install. *Written: the service fixes the Apps entry when it starts (`fix_apps_entry` in `install.rs`); needs an install test.*
+- [x] Apps list shows our version and "Controll IT Services" (tested 2 Dec 2026 after install and after the 0.5.2 update).
 - [x] File transfer: delete and rename on both sides (2 Dec 2026, live-tested on one PC: rename, delete a file, a folder with subfolders and an empty folder, on this PC and the customer's PC). Rename and Delete buttons, a "can't be undone" check; folders are deleted file by file, then the empty folders.
 - [x] Fixed: the Files window had no "Continue anyway" for the "Insecure connection" question, so it could never connect when that question came up.
 - [x] File rows are now proper list items for screen readers and UI Automation: the plain action selects (like a click), "expand" opens a folder (like a double-click). `tools/live-test/uia.ps1 -Expand` uses it.
 - [x] File transfer: multi-select (2 Dec 2026, live-tested on one PC). Click picks one row, Ctrl+click adds or removes, Shift+click picks a range. Send, Get and Delete act on every selected item (one job each; Delete asks "Delete these N items?" with the names). Rename needs exactly one. The selection clears after Send/Get. A row's accessibility action toggles it (Windows sends Select/Add/Remove as one action), so screen readers can pick several too; buttons report when they are disabled.
 - [x] Switch between the customer's monitors (2 Dec 2026, live-tested on this 4-screen PC): Screen 1…n buttons in the session toolbar (only with 2+ screens; the current one is blue). The picture switches (checked by its shape: 16:9 to 9:16 and back). Also fixed: mouse moves now add the shown screen's top-left corner (from `set_display`), because the customer's side moves to whole-desktop positions; this matters on any screen not at 0,0. That part needs the second-PC mouse test.
 - [ ] Copy and paste between the two PCs: **works in the engine already, no code needed** (2 Dec 2026). A normal session starts RustDesk's clipboard sync (`io_loop.rs` calls `Client::try_start_clipboard`; `server_clipboard_enabled` follows the customer's "Share the clipboard" switch). One-PC log check: both sides subscribe a clipboard listener, and copying on the admin side logged "clipboard updated on host" in the client's log. Left: test both directions on a second PC (moved to that list).
-- [ ] First branded release (bump `VERSION`, Full build, sign, publish on GitHub; needs the user's OK to publish).
-- [ ] Test: update an installed copy (`--rc-update`) with that release.
+- [x] First branded release v0.5.2 (Full builds 14 min each, smoke-tested, signed, published as Latest).
+- [x] Test: update an installed copy. The installed 0.5.1 copy showed "Version 0.5.2 is ready to install"; Update, one admin prompt, new exe in place and service running in 34 s (hash matches the release), window reopened by itself.
 - [ ] Test: "Open the folder" after a CSV export, and Remove device.
 
 Needs a second PC or VM:
@@ -373,6 +373,7 @@ Needs the user:
 - ✅ Server setup details (IP address, hosting panel, firewall) were removed from this file and from its git history (2 Dec 2026). The old commits were rewritten and force-pushed, and tag v0.5.1 moved to its rewritten commit. The removed notes are saved privately at `D:\Tools\rc-server-notes.md`. GitHub may still serve the old commits by their exact old IDs until it cleans them up.
 
 **How to make a release (manual, Actions are off)**
+- Rebuild `tools/release-sign` first (`cargo build --release` in that folder): an old copy named the files `RustControll-<ver>.exe`, which the installer does not recognise.
 1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`cargo build --release --features slint`) and copy `target\release\rustdesk.exe` to `RustControll.exe`. Then build the admin (`--features admin`) and copy it to `RustControllAdmin.exe`. Optional: `tools/make-msix.ps1` for the MSIX.
 2. `tools\release-sign\target\release\release-sign.exe sign D:\Tools\rc-signing\update-key.secret <version> <client.exe> <admin.exe> <out-dir> "<notes>"`
 3. Create a GitHub release tagged `v<version>` and upload all four files from `<out-dir>` (two exes, `update.json`, `update.json.sig`).
