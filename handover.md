@@ -44,7 +44,7 @@ Can be done on this PC:
 - [ ] Copy and paste between the two PCs: **works in the engine already, no code needed** (2 Dec 2026). A normal session starts RustDesk's clipboard sync (`io_loop.rs` calls `Client::try_start_clipboard`; `server_clipboard_enabled` follows the customer's "Share the clipboard" switch). One-PC log check: both sides subscribe a clipboard listener, and copying on the admin side logged "clipboard updated on host" in the client's log. Left: test both directions on a second PC (moved to that list).
 - [x] First branded release v0.5.2 (Full builds 14 min each, smoke-tested, signed, published as Latest).
 - [x] Test: update an installed copy. The installed 0.5.1 copy showed "Version 0.5.2 is ready to install"; Update, one admin prompt, new exe in place and service running in 34 s (hash matches the release), window reopened by itself.
-- [ ] Test: "Open the folder" after a CSV export, and Remove device.
+- [x] Test: "Open the folder" after a CSV export (opens Downloads in File Explorer) and Remove device (asks "Remove <name>?", removes it from the screen and `devices.json`, keeps the others). 2 Dec 2026, with a made-up device; the store was backed up to `D:Toolsc-admin-store-backup-*` first.
 
 Needs a second PC or VM:
 - [ ] Test: mouse and keyboard, wheel direction, Ctrl+letter shortcuts, and the mouse on a second or third screen of the customer.

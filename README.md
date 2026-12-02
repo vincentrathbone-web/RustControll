@@ -43,7 +43,8 @@ There are two apps, built from this one repo:
 - ✅ **Sessions always start with the customer's sound off.**
 - ✅ Two-pane file transfer: this PC and the customer's PC, send and get files or folders (several at once: Ctrl+click or Shift+click), new folder, **rename and delete** on both sides (asks first; folders with everything inside), progress, cancel, and "Replace this file?" with "Do this for all".
 - ✅ Device details page: wallpaper, Windows version, brand, model, computer name, user, client version, session history with notes, month summary.
-- ✅ CSV export for invoicing: by customer and period (this month, last month, this year, all time). Opens cleanly in Excel.
+- ✅ CSV export for invoicing: by customer and period (this month, last month, this year, all time). Opens cleanly in Excel. "Open the folder" shows it in File Explorer.
+- ✅ Remove device (asks first).
 - ✅ About box with version, update check, credits and source link.
 
 ### Both apps
@@ -57,7 +58,6 @@ There are two apps, built from this one repo:
 - ❌ Mouse and keyboard control, wheel direction and Ctrl+letter shortcuts (testing on one PC would type into this PC itself).
 - ❌ Restart the customer's PC (would restart this PC).
 - ❌ Copy and paste of text between the two PCs (RustDesk's engine, on when the customer leaves "Share the clipboard" on). On one PC the logs show text going from the admin to the customer; both PCs share one clipboard there, so the full check needs a second PC.
-- ❌ "Open the folder" after a CSV export, and Remove device.
 
 ### Not built yet
 
