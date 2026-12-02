@@ -33,6 +33,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 4. **File transfer and session extras: done** (delete, rename, multi-select, screen switching; clipboard tested on a second PC).
 5. **Website: live** at https://rust.controll.co.za (2 Dec 2026; see "Website" below).
 6. **Pilot** with one or two customers.
+7. **Windows tools (proposed 2 Dec 2026, waiting for the user's choices):** a Tools tab in the client window where the customer can see everything. The admin uses it through the remote screen. It runs checks and fixes and shows a live log. The idea comes from `D:\VS Code\Massgrave\mas-toolkit` (egui; runner and detect code can be reused). Only legitimate tools go in: licence status, the PC's own firmware key, the customer's own key, Office install with Microsoft's ODT, and repair and network checks. HWID, Ohook, KMS and TSforge activation (MAS) are out: they get round Microsoft licensing.
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
 ## To-do list (2 Dec 2026; tick here and in the roadmap)
