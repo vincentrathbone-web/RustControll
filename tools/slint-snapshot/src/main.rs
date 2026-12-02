@@ -85,6 +85,7 @@ fn main() {
     home.set_one_time_code("k7m2qp".into());
     home.set_status(1);
     home.set_version("1.4.4".into());
+    home.set_can_install(true);
     home.show().unwrap();
     save(&win, &out.join("slint-client-home.png"));
     home.set_show_credits(true);
@@ -94,6 +95,8 @@ fn main() {
     home.set_show_help(true);
     save(&win, &out.join("slint-client-help.png"));
     home.set_show_help(false);
+    home.set_can_install(false);
+    home.set_installed(true);
     home.set_update_version("0.6.0".into());
     home.set_update_status("Version 0.6.0 is ready to install.".into());
     save(&win, &out.join("slint-client-update.png"));

@@ -59,12 +59,12 @@ Needs a second PC or VM:
 Quirks found by the user (2 Dec 2026, second-PC test; also in the roadmap as R6):
 - [ ] 1. Client: dragging the window from a 125% screen to a 100% screen makes it full screen.
 - [ ] 2. Client: starting it again sometimes opens a second copy instead of switching to the open window.
-- [ ] 3. Client: the Install link is easy to miss. Show at the top whether it is installed or portable, and offer Install when it is not installed.
-- [ ] 4. Client: customers can't tell if they have the latest version. Show an in-app Update button when it is out of date.
+- [x] 3. (Done 2 Dec 2026: a banner card at the top says "Installed on this PC", "Portable mode (not installed)", "Portable copy (also installed on this PC)" or "App package", with an Install button when it can be installed.) Client: the Install link is easy to miss. Show at the top whether it is installed or portable, and offer Install when it is not installed.
+- [x] 4. (Done 2 Dec 2026: the same banner shows "Version x · up to date" or "Version y is ready to install" with an Update button; it checks at start and every 6 hours.) Client: customers can't tell if they have the latest version. Show an in-app Update button when it is out of date.
 - [ ] 5. Admin session: the customer's mouse pointer is not shown when they move it.
-- [ ] 6. Client: customers think the check code is required. Show "(optional)" next to the check code title.
-- [ ] 7. Client: the email address under Need help? is not a link.
-- [ ] 8. Client: Your ID card gets icon-only buttons: copy (icon instead of the Copy text), WhatsApp and email. WhatsApp and email stay greyed out until the next phase.
+- [x] 6. (Done 2 Dec 2026.) Client: customers think the check code is required. Show "(optional)" next to the check code title.
+- [x] 7. (Done 2 Dec 2026: the email opens a new email, the website opens in the browser; only mailto: and https: links are allowed.) Client: the email address under Need help? is not a link.
+- [x] 8. (Done 2 Dec 2026: icons in `ui-slint/icons/`, drawn from the Lucide set (ISC); `IconButton` in `theme.slint`; `can-send-id` turns WhatsApp and email on later.) Client: Your ID card gets icon-only buttons: copy (icon instead of the Copy text), WhatsApp and email. WhatsApp and email stay greyed out until the next phase.
 - [ ] 9. Admin: Ctrl+Alt+Del is greyed out when the customer's app is not installed (no admin rights).
 - [ ] 10. Admin session: most Windows shortcuts act on this PC instead of going to the customer's PC.
 

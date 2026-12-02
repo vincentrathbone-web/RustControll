@@ -10,6 +10,10 @@ const WAIT_FOR_INSTALL: Duration = Duration::from_secs(180);
 
 pub fn wire(window: &ClientHome) {
     window.set_can_install(install::can_install());
+    let installed = install::is_installed_copy();
+    window.set_installed(installed);
+    window.set_also_installed(!installed && crate::platform::is_installed());
+    window.set_packaged(install::is_packaged());
     let weak = window.as_weak();
     window.on_install(move || {
         let Some(w) = weak.upgrade() else { return };

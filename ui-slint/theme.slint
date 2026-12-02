@@ -29,6 +29,38 @@ export component Label inherits Text {
     font-weight: 600;
 }
 
+// Square button with a line icon only (the label is for screen readers).
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: !enabled ? Theme.bg : touch.pressed ? #dcdce0 : touch.has-hover ? #f0f0f2 : Theme.card;
+    opacity: enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if enabled { clicked(); } }
+
+    Image {
+        width: 18px;
+        height: 18px;
+        source: root.icon;
+        colorize: root.enabled ? Theme.text : Theme.muted;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
 // Big, full-width button (Accept / Deny / Disconnect).
 export component BigButton inherits Rectangle {
     in property <string> text;

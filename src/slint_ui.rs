@@ -81,6 +81,26 @@ pub fn start(args: &mut [String]) {
     }
 }
 
+/// How often the Home window looks for a newer release while it stays open.
+const UPDATE_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
+
+/// True for the links the Home window may open (email and web only, never files or programs).
+fn is_safe_link(url: &str) -> bool {
+    url.starts_with("mailto:") || url.starts_with("https://")
+}
+
+/// Opens an email or web link in the customer's default app.
+fn open_link(url: &str) {
+    if !is_safe_link(url) {
+        log::warn!("Refused to open link: {url}");
+        return;
+    }
+    #[cfg(windows)]
+    if let Err(e) = std::process::Command::new("explorer").arg(url).spawn() {
+        log::error!("Could not open {url}: {e}");
+    }
+}
+
 fn run_home() -> Result<(), slint::PlatformError> {
     // Starts RustDesk's status loop (talks to the in-process server over IPC).
     crate::ui_interface::start_option_status_sync();
@@ -89,19 +109,35 @@ fn run_home() -> Result<(), slint::PlatformError> {
     window.set_app_name(crate::common::get_app_name().into());
     window.set_version(crate::rustcontroll::VERSION.into());
 
-    // Look for a newer release once at start; customers only see a card if one exists.
+    // Look for a newer release at start and every few hours (the window may stay open for
+    // days). The banner at the top shows "up to date" or an Update button.
     let pending = updates::Pending::default();
-    let (weak, p) = (window.as_weak(), pending.clone());
-    updates::check(false, move |r| {
-        let Ok(Some(a)) = r else { return };
-        let text = updates::ready_text(&a);
-        let version = a.version.clone();
-        *p.lock().unwrap() = Some(a);
-        let _ = weak.upgrade_in_event_loop(move |w| {
-            w.set_update_status(text.into());
-            w.set_update_version(version.into());
-        });
-    });
+    let check_now = {
+        let (weak, p) = (window.as_weak(), pending.clone());
+        move || {
+            let (weak, p) = (weak.clone(), p.clone());
+            updates::check(false, move |r| match r {
+                Ok(Some(a)) => {
+                    let text = updates::ready_text(&a);
+                    let version = a.version.clone();
+                    *p.lock().unwrap() = Some(a);
+                    let _ = weak.upgrade_in_event_loop(move |w| {
+                        if !w.get_update_busy() {
+                            w.set_update_status(text.into());
+                            w.set_update_version(version.into());
+                        }
+                    });
+                }
+                Ok(None) => {
+                    let _ = weak.upgrade_in_event_loop(|w| w.set_update_checked(true));
+                }
+                Err(_) => {}
+            });
+        }
+    };
+    check_now();
+    let update_timer = slint::Timer::default();
+    update_timer.start(slint::TimerMode::Repeated, UPDATE_CHECK_EVERY, check_now);
     let weak = window.as_weak();
     window.on_update_now(move || {
         let Some(w) = weak.upgrade() else { return };
@@ -126,6 +162,7 @@ fn run_home() -> Result<(), slint::PlatformError> {
         }
     });
     window.on_new_code(|| crate::ui_interface::update_temporary_password());
+    window.on_open_link(|url| open_link(&url));
 
     #[cfg(windows)]
     install_ui::wire(&window);
@@ -159,7 +196,16 @@ fn run_home() -> Result<(), slint::PlatformError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_clock, format_id, initial};
+    use super::{format_clock, format_id, initial, is_safe_link};
+
+    #[test]
+    fn opens_only_email_and_web_links() {
+        assert!(is_safe_link("mailto:help@example.com"));
+        assert!(is_safe_link("https://example.com"));
+        assert!(!is_safe_link(r"C:\Windows\System32\cmd.exe"));
+        assert!(!is_safe_link("file:///C:/x.exe"));
+        assert!(!is_safe_link("http://example.com"));
+    }
 
     #[test]
     fn formats_nine_digit_ids() {
