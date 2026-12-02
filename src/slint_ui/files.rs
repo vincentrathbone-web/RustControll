@@ -9,9 +9,10 @@ use crate::{
 };
 use base::{fs, message_proto::*};
 use hbb_common::{log, rendezvous_proto::ConnType};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::{
     cell::RefCell,
+    collections::BTreeSet,
     sync::{atomic::AtomicUsize, Arc, Mutex, RwLock},
 };
 
@@ -111,6 +112,7 @@ fn rows(entries: &[FileEntry]) -> ModelRc<FileRow> {
             is_dir: is_dir(e),
             size_text: if is_dir(e) { "".into() } else { format_size(e.size).into() },
             time_text: format_time(e.modified_time).into(),
+            selected: false,
         })
         .collect();
     ModelRc::new(VecModel::from(v))
@@ -147,6 +149,56 @@ struct Ft {
     remote_sep: &'static str,
     jobs: Vec<Job>,
     replace: Option<(i32, i32, bool)>, // job id, file number, is upload
+    // Selected rows and the last plainly clicked row, per side (0 = this PC, 1 = customer).
+    sel: [BTreeSet<usize>; 2],
+    anchor: [Option<usize>; 2],
+}
+
+/// Click: only row `i`. Ctrl+click: add or remove it. Shift+click: the range from the anchor
+/// (added to the selection when Ctrl is held too).
+fn pick(sel: &mut BTreeSet<usize>, anchor: &mut Option<usize>, i: usize, ctrl: bool, shift: bool) {
+    match *anchor {
+        Some(a) if shift => {
+            if !ctrl {
+                sel.clear();
+            }
+            sel.extend(a.min(i)..=a.max(i));
+        }
+        _ if ctrl => {
+            if !sel.remove(&i) {
+                sel.insert(i);
+            }
+            *anchor = Some(i);
+        }
+        _ => {
+            sel.clear();
+            sel.insert(i);
+            *anchor = Some(i);
+        }
+    }
+}
+
+/// Shows side `side`'s selection in its rows and buttons.
+fn show_selection(w: &AdminFiles, side: usize) {
+    let model = if side == 1 { w.get_remote_rows() } else { w.get_local_rows() };
+    let count = FT.with(|ft| {
+        let ft = ft.borrow();
+        for i in 0..model.row_count() {
+            if let Some(mut r) = model.row_data(i) {
+                let on = ft.sel[side].contains(&i);
+                if r.selected != on {
+                    r.selected = on;
+                    model.set_row_data(i, r);
+                }
+            }
+        }
+        ft.sel[side].len() as i32
+    });
+    if side == 1 {
+        w.set_remote_count(count);
+    } else {
+        w.set_local_count(count);
+    }
 }
 
 thread_local! {
@@ -171,7 +223,9 @@ fn show_local(w: &AdminFiles, path: &str) {
             ft.local_path = path.clone();
             w.set_local_rows(rows(&ft.local));
             w.set_local_path(path.into());
-            w.set_local_selected(-1);
+            ft.sel[0].clear();
+            ft.anchor[0] = None;
+            w.set_local_count(0);
         }),
         Err(e) => {
             log::warn!("Could not open {path}: {e}");
@@ -230,46 +284,49 @@ fn refresh_target(w: &AdminFiles, download: bool) {
     }
 }
 
+/// Sends (or gets) every selected item, one job each.
 fn start_transfer(w: &AdminFiles, download: bool) {
-    let picked = FT.with(|ft| {
+    let picked: Vec<(String, String, String)> = FT.with(|ft| {
         let ft = ft.borrow();
-        let (list, idx) = if download {
-            (&ft.remote, w.get_remote_selected())
-        } else {
-            (&ft.local, w.get_local_selected())
-        };
-        let entry = usize::try_from(idx).ok().and_then(|i| list.get(i))?;
+        let side = usize::from(download);
+        let list = if download { &ft.remote } else { &ft.local };
         let (from_dir, from_sep, to_dir, to_sep) = if download {
             (&ft.remote_path, ft.remote_sep, &ft.local_path, "\\")
         } else {
             (&ft.local_path, "\\", &ft.remote_path, ft.remote_sep)
         };
-        if entry.entry_type.enum_value() == Ok(FileType::DirDrive) || to_dir.is_empty() || to_dir == "/" {
-            return None;
+        if to_dir.is_empty() || to_dir == "/" {
+            return Vec::new();
         }
-        Some((
-            entry.name.clone(),
-            join(from_dir, &entry.name, from_sep),
-            join(to_dir, &entry.name, to_sep),
-        ))
+        ft.sel[side]
+            .iter()
+            .filter_map(|&i| list.get(i))
+            .filter(|e| e.entry_type.enum_value() != Ok(FileType::DirDrive))
+            .map(|e| (e.name.clone(), join(from_dir, &e.name, from_sep), join(to_dir, &e.name, to_sep)))
+            .collect()
     });
-    let Some((name, from, to)) = picked else { return };
-    let id = fs::get_next_job_id();
-    FT.with(|ft| {
-        ft.borrow_mut().jobs.push(Job {
-            id,
-            name,
-            download,
-            folder: false,
-            delete: None,
-            n: 0,
-            total: 0,
-            done: 0,
-            finished: false,
-            status: "Waiting".into(),
-        })
-    });
-    with_session(|s| s.send_files(id, 0, from, to, 0, false, download));
+    for (name, from, to) in picked {
+        let id = fs::get_next_job_id();
+        FT.with(|ft| {
+            ft.borrow_mut().jobs.push(Job {
+                id,
+                name,
+                download,
+                folder: false,
+                delete: None,
+                n: 0,
+                total: 0,
+                done: 0,
+                finished: false,
+                status: "Waiting".into(),
+            })
+        });
+        with_session(|s| s.send_files(id, 0, from, to, 0, false, download));
+    }
+    // Start fresh, so a second Send or a Delete doesn't pick up these items by mistake.
+    let side = usize::from(download);
+    FT.with(|ft| ft.borrow_mut().sel[side].clear());
+    show_selection(w, side);
     show_jobs(w);
 }
 
@@ -312,8 +369,8 @@ fn start_action(w: &AdminFiles, name: String, remote: bool, delete: Option<Delet
     id
 }
 
-/// The selected row of one side: (full path, name, is a folder). Not for drives.
-fn selected_item(side: i32, idx: i32) -> Option<(String, String, bool)> {
+/// The selected rows of one side: (full path, name, is a folder). Drives are left out.
+fn selected_items(side: i32) -> Vec<(String, String, bool)> {
     FT.with(|ft| {
         let ft = ft.borrow();
         let (list, dir, sep) = if side == 1 {
@@ -321,12 +378,25 @@ fn selected_item(side: i32, idx: i32) -> Option<(String, String, bool)> {
         } else {
             (&ft.local, &ft.local_path, "\\")
         };
-        let e = list.get(usize::try_from(idx).ok()?)?;
-        if e.entry_type.enum_value() == Ok(FileType::DirDrive) || dir.is_empty() || dir == "/" {
-            return None;
+        if dir.is_empty() || dir == "/" {
+            return Vec::new();
         }
-        Some((join(dir, &e.name, sep), e.name.clone(), is_dir(e)))
+        ft.sel[usize::from(side == 1)]
+            .iter()
+            .filter_map(|&i| list.get(i))
+            .filter(|e| e.entry_type.enum_value() != Ok(FileType::DirDrive))
+            .map(|e| (join(dir, &e.name, sep), e.name.clone(), is_dir(e)))
+            .collect()
     })
+}
+
+/// Names for the Delete question: all of them when few, else the first ones and "and N more".
+fn name_list(names: &[String]) -> String {
+    const SHOWN: usize = 5;
+    if names.len() <= SHOWN {
+        return names.join(", ");
+    }
+    format!("{}, and {} more", names[..SHOWN].join(", "), names.len() - SHOWN)
 }
 
 /// A file of a folder delete is done; after the last one, remove the empty folders.
@@ -534,10 +604,12 @@ impl InvokeUiSession for FilesHandler {
                 let mut ft = ft.borrow_mut();
                 ft.remote = sorted(entries);
                 ft.remote_path = path.clone();
+                ft.sel[1].clear();
+                ft.anchor[1] = None;
                 w.set_remote_rows(rows(&ft.remote));
             });
             w.set_remote_path(path.into());
-            w.set_remote_selected(-1);
+            w.set_remote_count(0);
             w.set_remote_note("".into());
         });
     }
@@ -759,33 +831,78 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
         with_session(|s| s.create_dir(id, path, remote));
     });
 
+    for side in [0usize, 1] {
+        let weak = w.as_weak();
+        let on_pick = move |i: i32, ctrl: bool, shift: bool| {
+            let Some(w) = weak.upgrade() else { return };
+            let Ok(i) = usize::try_from(i) else { return };
+            FT.with(|ft| {
+                let ft = &mut *ft.borrow_mut();
+                pick(&mut ft.sel[side], &mut ft.anchor[side], i, ctrl, shift);
+            });
+            show_selection(&w, side);
+        };
+        if side == 1 {
+            w.on_remote_pick(on_pick);
+        } else {
+            w.on_local_pick(on_pick);
+        }
+    }
+
+    let weak = w.as_weak();
+    w.on_ask_rename(move |side| {
+        let Some(w) = weak.upgrade() else { return };
+        let items = selected_items(side);
+        let [(_, name, _)] = items.as_slice() else { return };
+        w.set_item_side(side);
+        w.set_item_name(name.clone().into());
+        w.set_rename_to(name.clone().into());
+        w.set_show_rename(true);
+    });
+
+    let weak = w.as_weak();
+    w.on_ask_delete(move |side| {
+        let Some(w) = weak.upgrade() else { return };
+        let items = selected_items(side);
+        if items.is_empty() {
+            return;
+        }
+        let names: Vec<String> = items.iter().map(|(_, n, _)| n.clone()).collect();
+        w.set_item_side(side);
+        w.set_item_name(name_list(&names).into());
+        w.set_item_count(items.len() as i32);
+        w.set_item_is_dir(items.iter().any(|(_, _, folder)| *folder));
+        w.set_show_delete(true);
+    });
+
     let weak = w.as_weak();
     w.on_rename_selected(move |side, new_name| {
         let Some(w) = weak.upgrade() else { return };
-        let idx = if side == 1 { w.get_remote_selected() } else { w.get_local_selected() };
         let new_name = new_name.trim().to_owned();
-        let Some((path, name, _)) = selected_item(side, idx) else { return };
+        let items = selected_items(side);
+        let [(path, name, _)] = items.as_slice() else { return };
         if new_name.is_empty() || new_name.contains(['\\', '/']) {
             return;
         }
         let remote = side == 1;
         let id = start_action(&w, format!("Rename {name} to {new_name}"), remote, None);
+        let path = path.clone();
         with_session(|s| s.rename_file(id, path, new_name, remote));
     });
 
     let weak = w.as_weak();
     w.on_delete_selected(move |side| {
         let Some(w) = weak.upgrade() else { return };
-        let idx = if side == 1 { w.get_remote_selected() } else { w.get_local_selected() };
-        let Some((path, name, folder)) = selected_item(side, idx) else { return };
         let remote = side == 1;
-        if folder {
-            let d = Delete { path: path.clone(), remote, removing_dir: false };
-            let id = start_action(&w, format!("Delete {name}"), remote, Some(d));
-            with_session(|s| s.remove_dir_all(id, path, remote, true));
-        } else {
-            let id = start_action(&w, format!("Delete {name}"), remote, None);
-            with_session(|s| s.remove_file(id, path, 0, remote));
+        for (path, name, folder) in selected_items(side) {
+            if folder {
+                let d = Delete { path: path.clone(), remote, removing_dir: false };
+                let id = start_action(&w, format!("Delete {name}"), remote, Some(d));
+                with_session(|s| s.remove_dir_all(id, path, remote, true));
+            } else {
+                let id = start_action(&w, format!("Delete {name}"), remote, None);
+                with_session(|s| s.remove_file(id, path, 0, remote));
+            }
         }
     });
 
@@ -817,6 +934,28 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn picks_rows_like_explorer() {
+        let (mut sel, mut anchor) = (BTreeSet::new(), None);
+        pick(&mut sel, &mut anchor, 2, false, false);
+        assert_eq!(sel.iter().copied().collect::<Vec<_>>(), [2]);
+        pick(&mut sel, &mut anchor, 5, false, true); // Shift: range 2..=5
+        assert_eq!(sel.iter().copied().collect::<Vec<_>>(), [2, 3, 4, 5]);
+        pick(&mut sel, &mut anchor, 3, true, false); // Ctrl: remove 3
+        assert_eq!(sel.iter().copied().collect::<Vec<_>>(), [2, 4, 5]);
+        pick(&mut sel, &mut anchor, 0, false, true); // Shift from the new anchor 3
+        assert_eq!(sel.iter().copied().collect::<Vec<_>>(), [0, 1, 2, 3]);
+        pick(&mut sel, &mut anchor, 7, false, false);
+        assert_eq!(sel.iter().copied().collect::<Vec<_>>(), [7]);
+    }
+
+    #[test]
+    fn lists_names_for_the_delete_question() {
+        let n = |k: usize| (0..k).map(|i| format!("f{i}")).collect::<Vec<_>>();
+        assert_eq!(name_list(&n(2)), "f0, f1");
+        assert_eq!(name_list(&n(7)), "f0, f1, f2, f3, f4, and 2 more");
+    }
 
     #[test]
     fn joins_and_goes_up_on_windows() {

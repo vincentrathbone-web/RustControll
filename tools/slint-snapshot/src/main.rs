@@ -291,6 +291,7 @@ fn main() {
 
     // ---------- Admin: file transfer ----------
     let row = |name: &str, dir: bool, size: &str, time: &str| FileRow {
+        selected: name == "OutlookFix.reg",
         name: name.into(),
         is_dir: dir,
         size_text: size.into(),
@@ -307,7 +308,7 @@ fn main() {
         row("OutlookFix.reg", false, "2.1 KB", "2026-12-01 08:03"),
         row("printer-setup.exe", false, "48 MB", "2026-11-29 11:25"),
     ])));
-    files.set_local_selected(2);
+    files.set_local_count(1);
     files.set_remote_path("C:\\Users\\Reception".into());
     files.set_remote_rows(ModelRc::new(VecModel::from(vec![
         row("Desktop", true, "", "2026-12-01 07:55"),

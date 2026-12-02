@@ -39,7 +39,7 @@ Can be done on this PC:
 - [x] File transfer: delete and rename on both sides (2 Dec 2026, live-tested on one PC: rename, delete a file, a folder with subfolders and an empty folder, on this PC and the customer's PC). Rename and Delete buttons, a "can't be undone" check; folders are deleted file by file, then the empty folders.
 - [x] Fixed: the Files window had no "Continue anyway" for the "Insecure connection" question, so it could never connect when that question came up.
 - [x] File rows are now proper list items for screen readers and UI Automation: the plain action selects (like a click), "expand" opens a folder (like a double-click). `tools/live-test/uia.ps1 -Expand` uses it.
-- [ ] File transfer: multi-select.
+- [x] File transfer: multi-select (2 Dec 2026, live-tested on one PC). Click picks one row, Ctrl+click adds or removes, Shift+click picks a range. Send, Get and Delete act on every selected item (one job each; Delete asks "Delete these N items?" with the names). Rename needs exactly one. The selection clears after Send/Get. A row's accessibility action toggles it (Windows sends Select/Add/Remove as one action), so screen readers can pick several too; buttons report when they are disabled.
 - [ ] Switch between the customer's monitors.
 - [ ] Copy and paste between the two PCs.
 - [ ] First branded release (bump `VERSION`, Full build, sign, publish on GitHub; needs the user's OK to publish).

@@ -10,6 +10,7 @@ export struct FileRow {
     is-dir: bool,
     size-text: string,
     time-text: string,
+    selected: bool,
 }
 
 export struct JobRow {
@@ -31,6 +32,7 @@ component SmallButton inherits Rectangle {
     background: !enabled ? #f0f0f2 : ta.pressed ? #d8d8dc : (ta.has-hover ? #e8e8ed : #f0f0f2);
     accessible-role: button;
     accessible-label: text;
+    accessible-enabled: enabled;
     accessible-action-default => { if (enabled) { clicked(); } }
     t := Text { text: root.text; font-size: 13px; color: enabled ? Theme.text : Theme.muted; }
     ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
@@ -40,12 +42,13 @@ component Pane inherits Card {
     in property <string> title;
     in property <[FileRow]> rows: [];
     in-out property <string> path;
-    in-out property <int> selected: -1;
+    in property <int> count: 0;     // how many rows are selected
     in property <string> note: "";
     callback go(string);
     callback up();
     callback refresh();
     callback open(int);
+    callback pick(int, bool, bool);  // row, Ctrl held, Shift held
     callback new-folder();
     callback rename-item();
     callback delete-item();
@@ -57,8 +60,8 @@ component Pane inherits Card {
             spacing: 6px;
             Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
             Rectangle { }
-            SmallButton { text: "Rename"; enabled: root.selected >= 0; clicked => { if (root.selected >= 0) { root.rename-item(); } } }
-            SmallButton { text: "Delete"; enabled: root.selected >= 0; clicked => { if (root.selected >= 0) { root.delete-item(); } } }
+            SmallButton { text: "Rename"; enabled: root.count == 1; clicked => { if (root.count == 1) { root.rename-item(); } } }
+            SmallButton { text: "Delete"; enabled: root.count > 0; clicked => { if (root.count > 0) { root.delete-item(); } } }
             SmallButton { text: "New folder"; clicked => { root.new-folder(); } }
             SmallButton { text: "Refresh"; clicked => { root.refresh(); } }
         }
@@ -93,21 +96,27 @@ component Pane inherits Card {
             ListView {
                 for r[i] in root.rows: Rectangle {
                     height: 28px;
-                    background: i == root.selected ? #dbe9fb : (row-ta.has-hover ? #f5f5f7 : transparent);
+                    background: r.selected ? #dbe9fb : (row-ta.has-hover ? #f5f5f7 : transparent);
                     accessible-role: list-item;
                     accessible-label: r.name;
                     accessible-item-selectable: true;
-                    accessible-item-selected: i == root.selected;
+                    accessible-item-selected: r.selected;
                     accessible-item-index: i;
                     accessible-item-count: root.rows.length;
                     accessible-expandable: r.is-dir;
                     accessible-expanded: false;
-                    // Like a mouse click: select. "Expand" opens a folder, like a double-click.
-                    accessible-action-default => { root.selected = i; }
-                    accessible-action-expand => { root.selected = i; root.open(i); }
+                    // Like Ctrl+click: select or unselect this row (Windows sends Select, Add and
+                    // Remove all as this one action). "Expand" opens a folder, like a double-click.
+                    accessible-action-default => { root.pick(i, true, false); }
+                    accessible-action-expand => { root.open(i); }
                     row-ta := TouchArea {
-                        clicked => { root.selected = i; }
-                        double-clicked => { root.selected = i; root.open(i); }
+                        // Click: just this row. Ctrl+click: add or remove it. Shift+click: a range.
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                                root.pick(i, e.modifiers.control, e.modifiers.shift);
+                            }
+                        }
+                        double-clicked => { root.open(i); }
                     }
                     HorizontalLayout {
                         padding-left: 8px;
@@ -137,10 +146,10 @@ export component AdminFiles inherits Window {
 
     in property <[FileRow]> local-rows: [];
     in-out property <string> local-path: "";
-    in-out property <int> local-selected: -1;
+    in property <int> local-count: 0;
     in property <[FileRow]> remote-rows: [];
     in-out property <string> remote-path: "";
-    in-out property <int> remote-selected: -1;
+    in property <int> remote-count: 0;
     in property <string> remote-note: "";
     in property <[JobRow]> jobs: [];
 
@@ -161,12 +170,13 @@ export component AdminFiles inherits Window {
     in-out property <int> new-folder-side: 0;
     in-out property <string> new-folder-name: "";
 
-    // Rename and Delete dialogs: side 0 = this PC, 1 = customer; the selected row's name.
+    // Rename and Delete dialogs: side 0 = this PC, 1 = customer. Filled in by the app.
     in-out property <bool> show-rename: false;
     in-out property <bool> show-delete: false;
     in-out property <int> item-side: 0;
-    in-out property <string> item-name: "";
-    in-out property <bool> item-is-dir: false;
+    in-out property <string> item-name: "";     // the name, or a list of names
+    in-out property <int> item-count: 1;
+    in-out property <bool> item-is-dir: false;  // a folder (or any folder) is among them
     in-out property <string> rename-to: "";
 
     callback local-go(string);
@@ -182,6 +192,10 @@ export component AdminFiles inherits Window {
     callback cancel-job(int);
     callback replace-answer(bool, bool);   // replace?, for all?
     callback create-folder(int, string);
+    callback local-pick(int, bool, bool);
+    callback remote-pick(int, bool, bool);
+    callback ask-rename(int);                // side: fills item-name, opens the dialog
+    callback ask-delete(int);                // side: fills the item fields, opens the dialog
     callback rename-selected(int, string);   // side, new name
     callback delete-selected(int);           // side
     callback close-window();
@@ -214,20 +228,15 @@ export component AdminFiles inherits Window {
                 title: "This PC";
                 rows: root.local-rows;
                 path <=> root.local-path;
-                selected <=> root.local-selected;
+                count: root.local-count;
                 go(p) => { root.local-go(p); }
                 up => { root.local-up(); }
                 refresh => { root.local-refresh(); }
                 open(i) => { root.local-open(i); }
+                pick(i, ctrl, shift) => { root.local-pick(i, ctrl, shift); }
                 new-folder => { root.new-folder-side = 0; root.new-folder-name = ""; root.show-new-folder = true; }
-                rename-item => {
-                    root.item-side = 0; root.item-name = root.local-rows[root.local-selected].name;
-                    root.rename-to = root.item-name; root.show-rename = true;
-                }
-                delete-item => {
-                    root.item-side = 0; root.item-name = root.local-rows[root.local-selected].name;
-                    root.item-is-dir = root.local-rows[root.local-selected].is-dir; root.show-delete = true;
-                }
+                rename-item => { root.ask-rename(0); }
+                delete-item => { root.ask-delete(0); }
             }
             VerticalLayout {
                 alignment: center;
@@ -240,21 +249,16 @@ export component AdminFiles inherits Window {
                 title: root.peer-name != "" ? root.peer-name : "Customer's PC";
                 rows: root.remote-rows;
                 path <=> root.remote-path;
-                selected <=> root.remote-selected;
+                count: root.remote-count;
                 note: root.remote-note;
                 go(p) => { root.remote-go(p); }
                 up => { root.remote-up(); }
                 refresh => { root.remote-refresh(); }
                 open(i) => { root.remote-open(i); }
+                pick(i, ctrl, shift) => { root.remote-pick(i, ctrl, shift); }
                 new-folder => { root.new-folder-side = 1; root.new-folder-name = ""; root.show-new-folder = true; }
-                rename-item => {
-                    root.item-side = 1; root.item-name = root.remote-rows[root.remote-selected].name;
-                    root.rename-to = root.item-name; root.show-rename = true;
-                }
-                delete-item => {
-                    root.item-side = 1; root.item-name = root.remote-rows[root.remote-selected].name;
-                    root.item-is-dir = root.remote-rows[root.remote-selected].is-dir; root.show-delete = true;
-                }
+                rename-item => { root.ask-rename(1); }
+                delete-item => { root.ask-delete(1); }
             }
         }
 
@@ -266,7 +270,7 @@ export component AdminFiles inherits Window {
                 spacing: 6px;
                 Text { text: "Transfers"; font-size: 14px; font-weight: 600; color: Theme.text; }
                 if root.jobs.length == 0: Text {
-                    text: "Select a file or folder, then press Send or Get.";
+                    text: "Select files or folders (Ctrl or Shift for more than one), then press Send or Get.";
                     font-size: 13px; color: Theme.muted; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center;
                 }
                 if root.jobs.length > 0: ListView {
@@ -392,13 +396,14 @@ export component AdminFiles inherits Window {
                 padding: 24px;
                 spacing: 10px;
                 Text {
-                    text: (root.item-is-dir ? "Delete this folder?" : "Delete this file?");
+                    text: root.item-count > 1 ? "Delete these " + root.item-count + " items?"
+                        : (root.item-is-dir ? "Delete this folder?" : "Delete this file?");
                     font-size: 18px; font-weight: 700; color: Theme.text; horizontal-alignment: center;
                 }
                 Text { text: root.item-name; font-size: 13px; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; }
                 Text {
                     text: (root.item-side == 0 ? "From this PC. " : "From the customer's PC. ")
-                        + (root.item-is-dir ? "Everything inside it is deleted too. " : "")
+                        + (root.item-is-dir ? (root.item-count > 1 ? "Everything inside the folders is deleted too. " : "Everything inside it is deleted too. ") : "")
                         + "It does not go to the Recycle Bin, so it can't be undone.";
                     font-size: 13px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap;
                 }

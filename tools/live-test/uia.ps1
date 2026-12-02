@@ -1,6 +1,6 @@
 param([int]$ProcId, [string]$Name, [switch]$List, [string]$Value, [int]$Nth = 0, [switch]$Expand)
 # Finds a control by its accessible name in one process's window and invokes (clicks) it.
-# -Value sets a text box instead. -Expand opens a folder row (a row's plain action only selects it). -Nth picks the 2nd, 3rd, ... control with the same name (0-based).
+# -Value sets a text box instead. -Expand opens a folder row (a row's plain action selects or unselects it). -Nth picks the 2nd, 3rd, ... control with the same name (0-based).
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
 $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $ProcId)
