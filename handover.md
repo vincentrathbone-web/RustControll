@@ -349,7 +349,7 @@ Needs the user:
   - The Controll company logo (`res/brand/logo.png`) is no longer shown in the apps. It stays in the repo as the company asset.
 - ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
 
-### Website (2 Dec 2026, built, not live)
+### Website (2 Dec 2026, built and approved, not live)
 
 - **User's choices (don't re-ask):** Astro, hosted on Cloudflare Pages at **rust.controll.co.za**. Design "bold dark tech" (concept C of three: A brand purple https://claude.ai/artifact/1n2Ke6VqzbcqV96ReYDPTS, B clean Apple https://claude.ai/artifact/Cz9seN4qEk2aZoLwx9z9xU, C dark https://claude.ai/artifact/FpK9XxR6UDccYGstbGSkAy). Show the admin app only as a small link at the bottom. `controll.co.za` DNS is not on Cloudflare yet; the user asked for it to be added there at go-live.
 - **Built:** `website/` is now an Astro project (the old `index.html`, `help.html`, `style.css` are gone). Pages: Home (route picture: your PC, Accept, Controll's server, support desk), Download (SmartScreen steps, MSIX and admin app), Help (5 steps, screenshot guide, questions), Privacy (what we can do, what the support desk keeps). Details in `website/README.md`.
@@ -357,7 +357,8 @@ Needs the user:
 - **Screenshot guide (user's ask):** the real Home and Accept screenshots with numbered markers 1–6 (ID, check code, contact, name, switches, Accept), plus "There is no password: we only ask for your ID and sometimes the check code".
 - `help.pdf` is remade from the new help page (`npm run build; npm run pdf; npm run build`); it is two A4 pages now.
 - Checked in the browser pane: desktop, phone width (375 px, no sideways scroll), dark and light.
-- **Left:** user approval of the preview, then deploy (`npm run deploy` in `website/`, needs `wrangler login`), DNS and the custom domain. The Home screenshot still shows the old footer "RustControll 1.4.4"; retake it from the 0.5.2 app some time.
+- **The user approved the preview (2 Dec 2026).**
+- **Left:** deploy (`npm run deploy` in `website/`, needs `wrangler login`), DNS and the custom domain. The Home screenshot still shows the old footer "RustControll 1.4.4"; retake it from the 0.5.2 app some time.
 
 ### Packaging (2 Dec 2026, done and live-tested on one PC)
 
