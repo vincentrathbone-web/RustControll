@@ -16,6 +16,8 @@ mod cm;
 mod install_ui;
 #[cfg(windows)]
 mod single;
+#[cfg(windows)]
+mod tools_pane;
 mod updates;
 #[cfg(feature = "admin")]
 mod admin;

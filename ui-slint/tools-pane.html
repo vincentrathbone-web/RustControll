@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Built into RustControll (src/slint_ui/tools_pane.rs). It loads nothing from anywhere and
+     talks only to the app: window.ipc.postMessage out, window.rcRecv in. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Tools</title>
+<style>
+:root {
+  --bg: #f5f5f7; --panel: #ffffff; --line: #e5e5ea; --line-soft: #f0f0f2; --field-line: #d2d2d7;
+  --text: #1d1d1f; --muted: #6e6e73; --accent: #0071e3; --accent-text: #0066cc; --hover: #ececf0;
+  --ok: #34c759; --warn: #ff9f0a; --bad: #ff3b30; --none: #c7c7cc;
+  --admin-bg: #fff4e0; --admin-text: #8a5300; --chip-bg: #f0f0f2; --chip-text: #3a3a3c;
+  --err-bg: #fdecec; --err-text: #9b1c1c; --ok-bg: #e8f8ec; --ok-text: #1b6e30;
+  --term-bg: #0c0c0c; --term-bar: #1f1f1f;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); font-size: 14px; border-left: 1px solid var(--line); overflow: hidden; }
+button, input, select { font-family: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#app { height: 100vh; display: flex; flex-direction: column; }
+.top { height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top h1 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iconbtn { width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 8px; background: transparent; font-size: 18px; line-height: 1; cursor: pointer; color: var(--muted); }
+.iconbtn:hover { background: var(--hover); color: var(--text); }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.body > * { flex-shrink: 0; }
+.live { display: flex; flex-direction: column; gap: 12px; }
+.live:empty { display: none; }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.center { margin: auto 0; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.btn { height: 32px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--panel); font-size: 13px; font-weight: 600; cursor: pointer; }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn.primary { border: none; background: var(--accent); color: #fff; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.linkbtn { border: none; background: none; padding: 0; color: var(--accent-text); font-size: 12px; cursor: pointer; }
+.group { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; padding: 6px 2px 0; }
+.list { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border: none; border-top: 1px solid var(--line-soft); background: transparent; cursor: pointer; }
+.item:first-child { border-top: none; }
+.item:hover { background: var(--hover); }
+.item .txt { flex: 1; min-width: 0; }
+.item .name { font-size: 14px; font-weight: 600; }
+.item .desc { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .chev { color: var(--none); font-size: 18px; }
+.dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; background: var(--none); }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad, .dot.fail { background: var(--bad); }
+.foot { font-size: 11.5px; color: var(--muted); line-height: 1.5; padding-top: 4px; }
+.desc-big { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 11px; color: var(--chip-text); background: var(--chip-bg); padding: 2px 6px; border-radius: 4px; }
+.chip.admin { font-weight: 600; color: var(--admin-text); background: var(--admin-bg); }
+.steps { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--chip-text); line-height: 1.6; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.field input:not([type=checkbox]), .field select { height: 34px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; font-size: 13px; color: var(--text); background: var(--panel); font-weight: 400; width: 100%; }
+.field input.bad { border-color: var(--bad); }
+.multi { display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; border: 1px solid var(--field-line); border-radius: 8px; padding: 6px 8px; background: var(--panel); }
+.multi label { display: flex; gap: 6px; align-items: center; font-weight: 400; color: var(--text); font-size: 13px; }
+.script { border-radius: 8px; overflow: hidden; background: var(--term-bg); }
+.script .bar { padding: 6px 10px; background: var(--term-bar); color: #ccc; font-size: 11px; }
+.script pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; color: #f9f1a5; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; line-height: 1.5; }
+.status-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.status-head { height: 32px; display: flex; align-items: center; padding: 0 12px; background: var(--bg); font-size: 12px; font-weight: 600; color: var(--muted); gap: 8px; }
+.grow { flex-grow: 1; }
+.srow { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-top: 1px solid var(--line-soft); }
+.srow .k { font-size: 12px; color: var(--muted); }
+.srow .v { font-size: 13px; font-weight: 600; word-break: break-word; }
+.status-hint { padding: 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line-soft); }
+.term { min-height: 200px; border-radius: 8px; overflow: hidden; background: var(--term-bg); display: flex; flex-direction: column; }
+.term-bar { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--term-bar); color: #ccc; font-size: 11px; flex-shrink: 0; }
+.term-body { padding: 10px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; line-height: 1.55; color: #ccc; white-space: pre-wrap; word-break: break-word; overflow-y: auto; height: 300px; }
+.tl-sys { color: #61d6d6; } .tl-err { color: #f14c4c; } .tl-note { color: #8a8a8a; } .tl-proto { color: #b4a7f5; } .tl-ok { color: #16c60c; }
+.progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.progress-text { font-size: 11.5px; color: var(--muted); }
+.result { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.result.ok { background: var(--ok-bg); color: var(--ok-text); }
+.result.warn { background: var(--admin-bg); color: var(--admin-text); }
+.result.fail { background: var(--err-bg); color: var(--err-text); }
+.links { display: flex; flex-wrap: wrap; gap: 6px; }
+.confirm { padding: 12px; border-radius: 10px; background: var(--admin-bg); color: var(--admin-text); font-size: 13px; display: flex; flex-direction: column; gap: 10px; }
+.confirm .row { display: flex; gap: 8px; justify-content: flex-end; }
+.run-row { display: flex; gap: 8px; position: sticky; bottom: 0; padding-top: 4px; background: var(--bg); }
+.runbtn { flex: 1; height: 40px; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+.runbtn:disabled { opacity: 0.5; cursor: default; }
+.toast { position: fixed; top: 60px; left: 16px; right: 16px; z-index: 5; background: #1d1d1f; color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+const S = {
+  status: 'loading', error: '', list: null, view: 'list', sel: null,
+  vals: {}, choices: {}, listing: null, scripts: {}, scriptErr: {}, showScript: {},
+  runs: {}, busy: null, confirm: null, peek: {},
+};
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked' || k === 'disabled' || k === 'selected') el[k] = !!v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  return el;
+}
+const post = (msg) => window.ipc && window.ipc.postMessage(JSON.stringify(msg));
+let toastTimer = null;
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const t = h('div', { class: 'toast', role: 'status' }, msg);
+  document.body.append(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 4000);
+}
+
+const tool = (id) => (S.list ? S.list.tools.find((t) => t.id === id) : null);
+const valsFor = (id) => (S.vals[id] = S.vals[id] || {});
+const choicesFor = (t, inp) => ((inp.choices && inp.choices.length) ? inp.choices : (S.choices[t.id] || []));
+function problems(t) {
+  const vals = valsFor(t.id);
+  const bad = {};
+  for (const inp of t.inputs || []) {
+    const v = vals[inp.id];
+    const empty = Array.isArray(v) ? v.length === 0 : !String(v || '').trim();
+    if (inp.required && empty) bad[inp.id] = 'Required';
+    else if (inp.type === 'text' && inp.pattern && v) { try { if (!new RegExp(inp.pattern).test(v)) bad[inp.id] = 'Wrong format'; } catch { /* checked again by the app */ } }
+  }
+  return bad;
+}
+
+function newRun(no) {
+  return { no, lines: [], rows: [], progress: null, progressText: '', result: null, links: [], reboot: false, done: false, code: null, termEl: null, shown: 0 };
+}
+function ingest(r, k, t) {
+  let m;
+  if ((m = /^STATUS (.+)$/.exec(t))) {
+    const body = m[1];
+    const eq = body.indexOf('=');
+    if (eq > 0) {
+      let value = body.slice(eq + 1);
+      let tone = '';
+      const bar = value.lastIndexOf('|');
+      if (bar >= 0 && ['', 'ok', 'warn', 'bad'].includes(value.slice(bar + 1).trim())) { tone = value.slice(bar + 1).trim(); value = value.slice(0, bar); }
+      r.rows.push({ label: body.slice(0, eq), value, tone });
+    }
+    r.lines.push({ t, k: 'proto' });
+  } else if ((m = /^PROGRESS (\d{1,3})(?: (.*))?$/.exec(t))) {
+    r.progress = Math.min(100, Number(m[1]));
+    r.progressText = m[2] || '';
+  } else if ((m = /^RESULT (ok|warn|fail)(?: (.*))?$/.exec(t))) {
+    r.result = { tone: m[1], text: m[2] || '' };
+    r.lines.push({ t, k: 'proto' });
+  } else if ((m = /^LINK ([^=]+)=(https:\/\/\S+)$/.exec(t))) {
+    r.links.push({ label: m[1], url: m[2] });
+    r.lines.push({ t, k: 'proto' });
+  } else if (t === 'REBOOT') {
+    r.reboot = true;
+  } else {
+    r.lines.push({ t, k });
+  }
+  if (r.lines.length > 5000) { r.lines.splice(0, r.lines.length - 4000); r.termEl = null; }
+}
+function runTone(r) {
+  if (!r || !r.done) return '';
+  if (r.result) return r.result.tone;
+  return r.code === 0 ? 'ok' : 'fail';
+}
+
+/* ---------- messages from the app ---------- */
+window.rcRecv = (msg) => {
+  switch (msg.t) {
+    case 'loading': S.status = 'loading'; break;
+    case 'list':
+      S.list = msg; S.status = 'ready';
+      if (S.sel && !tool(S.sel)) { S.view = 'list'; S.sel = null; }
+      break;
+    case 'error':
+      if (msg.for === 'list') { S.status = 'error'; S.error = msg.msg; }
+      else if (msg.for === 'script') S.scriptErr[msg.id] = msg.msg;
+      else if (msg.for === 'choices') { S.listing = null; toast(msg.msg); }
+      else toast(msg.msg);
+      break;
+    case 'script': S.scripts[msg.id] = msg.text; break;
+    case 'listing': S.listing = msg.id; break;
+    case 'choices':
+      S.listing = null;
+      S.choices[msg.id] = msg.items || [];
+      if (msg.error) toast(msg.error); else toast(`${(msg.items || []).length} items listed`);
+      break;
+    case 'started': S.busy = msg.id; S.runs[msg.id] = newRun(msg.run); S.peek[msg.id] = false; break;
+    case 'line': {
+      const r = Object.values(S.runs).find((x) => x.no === msg.run);
+      if (r) ingest(r, msg.k, msg.s);
+      break;
+    }
+    case 'done': {
+      const r = Object.values(S.runs).find((x) => x.no === msg.run);
+      if (r) { r.done = true; r.code = msg.code; }
+      S.busy = null;
+      break;
+    }
+    case 'note': toast(msg.msg); break;
+  }
+  schedule();
+};
+
+/* ---------- rendering ---------- */
+let queued = false;
+function schedule() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; render(); });
+}
+
+function open(id) { S.view = 'tool'; S.sel = id; S.confirm = null; render(); document.querySelector('.body').scrollTop = 0; }
+function back() { S.view = 'list'; S.sel = null; S.confirm = null; render(); }
+
+function render() {
+  const app = document.getElementById('app');
+  const t = S.view === 'tool' ? tool(S.sel) : null;
+  // While a tool runs, new output only redraws the live part, so the buttons stay put (a
+  // button replaced between mouse down and up would swallow the click, such as Stop).
+  const key = shellKey(t);
+  const live = app.querySelector('.live');
+  if (key === lastKey && t && live) { updateLive(live, t); return; }
+  lastKey = key;
+  const prevBody = app.querySelector('.body');
+  const keepScroll = prevBody ? prevBody.scrollTop : 0;
+  const focusId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fid : null;
+  const top = h('div', { class: 'top' },
+    t ? h('button', { class: 'iconbtn', title: 'Back to all tools', 'aria-label': 'Back to all tools', onclick: back }, '‹') : null,
+    h('h1', null, t ? t.name : 'Tools'),
+    !t && S.status !== 'loading' ? h('button', { class: 'iconbtn', title: 'Get the list again', 'aria-label': 'Get the list again', onclick: () => post({ t: 'refresh' }) }, '↻') : null,
+    h('button', { class: 'iconbtn', title: 'Close the tools', 'aria-label': 'Close the tools', onclick: () => post({ t: 'close' }) }, '×'));
+  const body = h('div', { class: 'body' }, t ? toolView(t) : listView());
+  app.replaceChildren(top, body);
+  if (prevBody && S.view === (prevBody.dataset.view || '') && (S.sel || '') === (prevBody.dataset.sel || '')) body.scrollTop = keepScroll;
+  body.dataset.view = S.view;
+  body.dataset.sel = S.sel || '';
+  if (focusId) { const f = body.querySelector(`[data-fid="${CSS.escape(focusId)}"]`); if (f) f.focus(); }
+  stickTerminal(body);
+}
+
+let lastKey = null;
+// Everything that changes buttons or layout; run output alone does not change it.
+function shellKey(t) {
+  const r = t ? S.runs[t.id] : null;
+  return JSON.stringify([S.view, S.sel, S.status, S.list ? S.list.serial : 0, S.busy, S.listing, S.confirm,
+    t ? [!!S.showScript[t.id], S.scripts[t.id] != null, S.scriptErr[t.id] || '', !!S.peek[t.id], (S.choices[t.id] || []).length, Object.keys(problems(t)).join(',')] : null,
+    r ? [r.no, r.done] : null,
+    S.view === 'list' ? Object.values(S.runs).map((x) => x.done) : null]);
+}
+function updateLive(live, t) {
+  const parts = liveView(t, S.runs[t.id]);
+  if (parts.length && parts[0] === live.firstChild) {
+    // Same terminal: keep it (and its scroll position), redo the rest.
+    while (live.childNodes.length > 1) live.lastChild.remove();
+    live.append(...parts.slice(1));
+  } else live.replaceChildren(...parts);
+  stickTerminal(live);
+}
+function stickTerminal(root) {
+  const term = root.querySelector('.term-body');
+  if (term && term.dataset.stick !== '0') term.scrollTop = term.scrollHeight;
+}
+
+function listView() {
+  if (S.status === 'loading') return h('div', { class: 'center note' }, 'Getting the list of tools…');
+  if (S.status === 'error') {
+    return h('div', { class: 'center' },
+      h('div', { class: 'note' }, 'Could not get the list of tools.'),
+      h('div', { class: 'note' }, S.error),
+      h('button', { class: 'btn', onclick: () => post({ t: 'refresh' }) }, 'Try again'));
+  }
+  const L = S.list;
+  const out = [];
+  for (const c of L.categories) {
+    const ts = L.tools.filter((x) => x.category === c.id);
+    if (!ts.length) continue;
+    out.push(h('div', { class: 'group' }, c.name));
+    out.push(h('div', { class: 'list' }, ts.map((x) => {
+      const r = S.runs[x.id];
+      const tone = runTone(r);
+      return h('button', { class: 'item', onclick: () => open(x.id) },
+        h('div', { class: 'txt' }, h('div', { class: 'name' }, x.name), h('div', { class: 'desc' }, x.description)),
+        S.busy === x.id ? h('span', { class: 'note' }, 'Running…') : tone ? h('span', { class: 'dot ' + tone, title: 'Last run' }) : null,
+        h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+    })));
+  }
+  const when = L.generated ? new Date(L.generated) : null;
+  out.push(h('div', { class: 'foot' }, `Signed by ${L.publisher || 'your support company'}`,
+    when && !isNaN(when) ? ` · list from ${when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
+    '. Every script is checked before it runs.'));
+  return out;
+}
+
+function inputsView(t, running, bad) {
+  const vals = valsFor(t.id);
+  if (!(t.inputs || []).length) return null;
+  return t.inputs.map((inp) => {
+    const label = (inp.label || inp.id) + (bad[inp.id] && vals[inp.id] ? ` · ${bad[inp.id]}` : '');
+    const fid = `${t.id}:${inp.id}`;
+    if (inp.type === 'text') {
+      return h('label', { class: 'field' }, label, h('input', {
+        type: inp.secret ? 'password' : 'text', placeholder: inp.placeholder || '', value: vals[inp.id] || '',
+        class: bad[inp.id] && vals[inp.id] ? 'bad' : null, autocomplete: 'off', spellcheck: 'false', disabled: running, 'data-fid': fid,
+        oninput: (e) => { vals[inp.id] = e.target.value; const b = document.querySelector('.runbtn'); if (b) b.disabled = !!S.busy || Object.keys(problems(t)).length > 0; },
+        onchange: () => schedule(),
+      }));
+    }
+    const ch = choicesFor(t, inp);
+    const canList = !(inp.choices || []).length && t.has_list;
+    const loader = canList ? h('button', { class: 'linkbtn', type: 'button', disabled: !!S.busy, onclick: () => post({ t: 'list', id: t.id }) },
+      S.listing === t.id ? 'Listing…' : ch.length ? 'List again' : 'Make the list') : null;
+    if (inp.type === 'choice') {
+      return h('label', { class: 'field' }, h('span', null, label, ' ', loader),
+        h('select', { disabled: running, 'data-fid': fid, onchange: (e) => { vals[inp.id] = e.target.value; schedule(); } },
+          h('option', { value: '' }, 'Pick one…'),
+          ch.map((c) => h('option', { value: c.value, selected: vals[inp.id] === c.value }, c.label || c.value))));
+    }
+    const sel = new Set(Array.isArray(vals[inp.id]) ? vals[inp.id] : []);
+    return h('div', { class: 'field' }, h('span', null, label, ' ', loader),
+      h('div', { class: 'multi' }, ch.length
+        ? [h('label', null, h('input', { type: 'checkbox', disabled: running, checked: ch.every((c) => sel.has(c.value)),
+            onchange: (e) => { vals[inp.id] = e.target.checked ? ch.map((c) => c.value) : []; schedule(); } }), h('b', null, 'All')),
+          ch.map((c) => h('label', null, h('input', { type: 'checkbox', disabled: running, checked: sel.has(c.value),
+            onchange: (e) => { if (e.target.checked) sel.add(c.value); else sel.delete(c.value); vals[inp.id] = [...sel]; schedule(); } }), c.label || c.value))]
+        : h('span', { class: 'note' }, canList ? 'Press "Make the list" to see what is on this PC.' : 'Nothing to pick.')));
+  });
+}
+
+function terminal(t, r, running) {
+  if (!r.termEl || r.termEl.dataset.no !== String(r.no)) {
+    r.termEl = h('div', { class: 'term-body', role: 'log', 'aria-live': 'polite', 'data-no': String(r.no) });
+    r.termEl.addEventListener('scroll', () => { const e = r.termEl; e.dataset.stick = (e.scrollTop + e.clientHeight >= e.scrollHeight - 8) ? '1' : '0'; });
+    r.shown = 0;
+  }
+  if (!r.termWrap || r.termWrap.lastChild !== r.termEl) {
+    r.termState = h('span', null, '');
+    r.termWrap = h('div', { class: 'term' },
+      h('div', { class: 'term-bar' }, h('span', null, t.admin ? 'Administrator: Windows PowerShell' : 'Windows PowerShell'), h('span', { class: 'grow' }), r.termState),
+      r.termEl);
+  }
+  for (; r.shown < r.lines.length; r.shown++) {
+    const l = r.lines[r.shown];
+    const cls = l.k === 'sys' ? (/^=== done/.test(l.t) ? 'tl-ok' : 'tl-sys') : l.k === 'err' ? 'tl-err' : l.k === 'proto' ? 'tl-proto' : '';
+    r.termEl.append(h('div', { class: cls || null }, l.t || ' '));
+  }
+  const waiting = running && t.admin && !r.lines.some((l) => l.k === 'out');
+  r.termState.textContent = running ? (waiting ? 'Waiting for Yes on the Windows prompt' : 'Running') : (r.code === 0 ? 'Finished' : 'Stopped');
+  return r.termWrap;
+}
+
+// The parts that change while a tool runs: status card or terminal, progress, result, links.
+function liveView(t, r) {
+  if (!r) return [];
+  const running = !r.done;
+  const out = [];
+  if (!t.show_command_line && !S.peek[t.id]) {
+    out.push(h('div', { class: 'status-card' },
+      h('div', { class: 'status-head' }, h('span', null, 'RESULT'), h('span', { class: 'grow' }),
+        running ? h('span', null, 'Checking…') : null,
+        h('button', { class: 'linkbtn', onclick: () => { S.peek[t.id] = true; schedule(); } }, 'Show the command line')),
+      r.rows.length ? r.rows.map((x) => h('div', { class: 'srow' }, h('div', { class: 'dot ' + x.tone }), h('div', null, h('div', { class: 'k' }, x.label), h('div', { class: 'v' }, x.value))))
+        : h('div', { class: 'status-hint' }, running ? (t.admin && !r.lines.some((l) => l.k === 'out') ? 'Waiting for Yes on the Windows prompt…' : 'Reading the status from Windows…') : 'Nothing to show.')));
+  } else {
+    out.push(terminal(t, r, running));
+  }
+  if (running && r.progress != null) {
+    out.push(h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': r.progress, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('span', { style: `width:${r.progress}%` })));
+    out.push(h('div', { class: 'progress-text' }, `${r.progressText ? r.progressText + ' · ' : ''}${r.progress}%`));
+  }
+  if (r.done) {
+    if (r.result) out.push(h('div', { class: 'result ' + r.result.tone }, r.result.text || r.result.tone));
+    else out.push(h('div', { class: 'result ' + (r.code === 0 ? 'ok' : 'fail') }, r.code === 0 ? 'Done' : `Did not finish (exit code ${r.code})`));
+  }
+  if (r.links.length) out.push(h('div', { class: 'links' }, r.links.map((l) => h('button', { class: 'btn', onclick: () => post({ t: 'open', url: l.url }) }, l.label))));
+  if (r.done && r.reboot) out.push(h('div', { class: 'result warn' }, 'Restart the PC to finish.'));
+  return out;
+}
+
+function toolView(t) {
+  const r = S.runs[t.id];
+  const running = !!(r && !r.done);
+  const bad = problems(t);
+  const runLabel = t.show_command_line ? 'Run' : 'Check now';
+  const out = [];
+
+  out.push(h('div', { class: 'desc-big' }, t.description));
+  out.push(h('div', { class: 'chips' },
+    t.admin ? h('span', { class: 'chip admin' }, 'Needs admin rights') : null,
+    t.duration ? h('span', { class: 'chip' }, t.duration) : null,
+    h('span', { class: 'chip' }, t.changes ? 'Changes this PC' : 'Read-only'),
+    t.reboot ? h('span', { class: 'chip' }, 'Restart needed') : null));
+  if ((t.steps || []).length) out.push(h('ul', { class: 'steps' }, t.steps.map((s) => h('li', null, s))));
+  out.push(inputsView(t, running, bad));
+
+  // The exact script, as checked against the signed list.
+  const showing = !!S.showScript[t.id];
+  out.push(h('div', null, h('button', { class: 'linkbtn', onclick: () => {
+    S.showScript[t.id] = !showing;
+    if (!showing && S.scripts[t.id] == null) { delete S.scriptErr[t.id]; post({ t: 'script', id: t.id }); }
+    schedule();
+  } }, showing ? 'Hide the script' : 'Show the script that will run')));
+  if (showing) {
+    out.push(h('div', { class: 'script' },
+      h('div', { class: 'bar' }, 'This exact script runs. It matches the signed list.'),
+      h('pre', null, S.scriptErr[t.id] || (S.scripts[t.id] != null ? S.scripts[t.id] : 'Getting the script…'))));
+  }
+
+  out.push(h('div', { class: 'live' }, liveView(t, r)));
+
+  if (S.confirm === t.id) {
+    out.push(h('div', { class: 'confirm', role: 'alertdialog', 'aria-label': 'Confirm' },
+      h('div', null, h('b', null, 'This changes this PC.'), t.admin ? ' Windows will ask for admin rights next: click Yes.' : '', t.reboot ? ' A restart is needed afterwards.' : ''),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => { S.confirm = null; schedule(); } }, 'Cancel'),
+        h('button', { class: 'btn primary', 'data-fid': 'confirm-run', onclick: () => { S.confirm = null; start(t); } }, `Yes, ${runLabel.toLowerCase()}`))));
+  }
+
+  const other = S.busy && S.busy !== t.id;
+  out.push(h('div', { style: 'flex-grow:1' }));
+  if (other) out.push(h('div', { class: 'note' }, `"${(tool(S.busy) || {}).name || 'Another tool'}" is still running.`));
+  else if (t.admin && !running) out.push(h('div', { class: 'note' }, 'Windows will ask for admin rights. Click Yes on the prompt.'));
+  out.push(h('div', { class: 'run-row' },
+    h('button', { class: 'runbtn', disabled: !!S.busy || !!S.listing || Object.keys(bad).length > 0, onclick: () => {
+      if (t.changes) { S.confirm = t.id; schedule(); } else start(t);
+    } }, running ? 'Running…' : (r && r.done ? (t.show_command_line ? 'Run again' : 'Check again') : runLabel)),
+    running && !t.admin ? h('button', { class: 'btn', style: 'height:40px', onclick: () => post({ t: 'stop' }) }, 'Stop') : null));
+  return out;
+}
+
+function start(t) {
+  const vals = valsFor(t.id);
+  const inputs = {};
+  for (const inp of t.inputs || []) {
+    const v = vals[inp.id];
+    inputs[inp.id] = Array.isArray(v) ? v : String(v || '');
+  }
+  post({ t: 'run', id: t.id, inputs });
+}
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.view === 'tool') back(); });
+render();
+post({ t: 'ready' });
+</script>
+</body>
+</html>

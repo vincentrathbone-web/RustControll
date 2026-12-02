@@ -31,6 +31,12 @@ fn current() -> i32 {
     CURRENT.load(Ordering::SeqCst)
 }
 
+/// True while the customer has accepted the connection on screen (the Tools pane only works
+/// then).
+pub(super) fn is_connected() -> bool {
+    current() != 0 && SINCE.load(Ordering::SeqCst) > 0
+}
+
 fn push_message(w: &ClientConnection, mine: bool, text: String) {
     let model = w.get_messages();
     if let Some(vec) = model.as_any().downcast_ref::<VecModel<ChatMsg>>() {
@@ -86,6 +92,9 @@ impl InvokeUiCM for SlintCmHandler {
             if authorized {
                 mark_connected(&w);
             } else {
+                // A new connection waits for Accept: no tools until then.
+                #[cfg(windows)]
+                super::tools_pane::close(&w);
                 w.set_state(ConnState::Ask);
             }
             let _ = w.show();
@@ -156,6 +165,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         log::info!("cm: permission {name} -> {on}");
         cm_if::switch_permission(current(), name.to_string(), on);
     });
+    #[cfg(windows)]
+    super::tools_pane::wire(&window);
 
     // Connected-for clock.
     let timer = slint::Timer::default();

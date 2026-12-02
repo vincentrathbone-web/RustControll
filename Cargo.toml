@@ -47,7 +47,7 @@ unix-file-copy-paste = [
 ]
 screencapturekit = ["cpal/screencapturekit"]
 # RustControll: Slint (Cupertino) screens instead of Sciter. See src/slint_ui.rs and ui-slint/.
-slint = ["dep:slint", "dep:slint-build"]
+slint = ["dep:slint", "dep:slint-build", "dep:wry"]
 # TEST ONLY, never ship: a separate "RustControll Admin Test" copy (own config folder and ID) that
 # may connect OUT, using the stock Sciter remote window. Used to test the client's Accept window
 # on one PC. Build: cargo build --release --features slint,admin-test, then copy rustdesk.exe (plus
@@ -108,7 +108,7 @@ ringbuf = "0.3"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 mac_address = "1.1"
 sciter-rs = { git = "https://github.com/rustdesk-org/rust-sciter", branch = "dyn" }
-slint = { version = "1.19", optional = true }
+slint = { version = "1.19", optional = true, features = ["raw-window-handle-06"] }
 sys-locale = "0.3"
 enigo = { path = "libs/enigo", features = [ "with_serde" ] }
 clipboard = { path = "libs/clipboard" }
@@ -122,6 +122,8 @@ system_shutdown = "4.0"
 qrcode-generator = "4.1"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+# RustControll: the Tools pane in the connection window is a WebView2 page (src/slint_ui/tools_pane.rs).
+wry = { version = "0.58", optional = true, default-features = false }
 winapi = { version = "0.3", features = [
     "winuser",
     "wincrypt",

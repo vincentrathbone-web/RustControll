@@ -34,13 +34,13 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 5. **Website: live** at https://rust.controll.co.za (2 Dec 2026; see "Website" below).
 6. **Pilot** with one or two customers.
 7. **Windows tools (user's choices 2 Dec 2026, don't re-ask):**
-   - **What it is:** a "Tools" button in the client window opens a slide-out pane on the right with a vertical list of tools and scripts. The customer sees everything; the admin uses it through the remote screen. The connection protocol does not change.
+   - **What it is:** a "Tools" button in the client's connection window (only while connected) opens a slide-out pane on the right with a vertical list of tools and scripts. The customer sees everything; the admin uses it through the remote screen. The connection protocol does not change.
    - **First tool groups:** licence status and keys (firmware key, customer's own key), repair checks (SFC, DISM, disk, Windows Update reset, error events), network fixes, Office install (Microsoft ODT) and edition change with the customer's own key.
    - **Out of scope:** HWID, Ohook, KMS and TSforge activation (MAS). They get round Microsoft licensing. The idea and its reusable runner/detect code come from `D:\VS Code\Massgrave\mas-toolkit`.
    - **Dynamic:** the user keeps the tools in a new private repo. A publish step signs the tool list and scripts with the update key and puts them on the website (`rust.controll.co.za/tools/`). New tools need no new app release.
    - **Pane is a web page:** an embedded WebView2 page (the user's choice, an exception to "Slint only" for this pane).
    - **Safety rule:** the page can only ask the app to run a tool by its id. The app downloads the script and signature, checks the signature, shows the customer what will run, and asks Windows for admin rights (UAC, the customer clicks Yes).
-   - **Mock-up (2 Dec 2026):** https://claude.ai/artifact/99vfCHyDvczMPjnJAULcic (Design canvas, clickable; built-in terminal under the tool details added at the user's request, like mas-toolkit's live log; each tool has a "Show command line" switch: off shows a status card built from `STATUS Label=Value|ok|warn|bad` lines, like mas-toolkit's Status view; second artboard "Tools studio" is the editor for the private tools repo with Sign and publish). Waiting for the user's feedback, then build: private tools repo + publish/sign script, WebView2 pane, app-side runner with signature check and UAC.
+   - **Mock-up (2 Dec 2026):** https://claude.ai/artifact/99vfCHyDvczMPjnJAULcic (Design canvas, clickable; built-in terminal under the tool details added at the user's request, like mas-toolkit's live log; each tool has a "Show command line" switch: off shows a status card built from `STATUS Label=Value|ok|warn|bad` lines, like mas-toolkit's Status view; second artboard "Tools studio" is the editor for the private tools repo with Sign and publish). All built since: the private tools repo with Sign and publish, the WebView2 pane, and the app-side runner with signature check and UAC (see below).
    - **Tools repo and studio (built 2 Dec 2026):**
      - **Repo:** private repo `D:\VS Code\RustControll-Tools` (GitHub `vincentrathbone-web/RustControll-Tools`, may go public later). It has:
        - the format spec `SPEC.md` (the client pane must follow it)
@@ -53,25 +53,28 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
        - The layout is OS first, then category; Linux and Android packs come later.
        - The client trusts a list of keys (today only `UPDATE_PUB_KEY`).
        - Phase 1 was the 13 canvas tools; batch 2 (built 2 Dec 2026) added Defender check and turn-on, PC specs, drivers, Wi-Fi speed test, Wi-Fi channels, Store apps (pick list), McAfee removal (MCPR) and Office edition change. Later: OneDrive, SharePoint, Outlook setup.
-   - **What the client pane needs:**
-     - **Download:** `https://rust.controll.co.za/tools/tools.json` and `tools.json.sig`.
-     - **Signature:** Base64 Ed25519 over the exact bytes of `tools.json`, the same scheme as `update.json.sig`. Check it with `UPDATE_PUB_KEY`; `verify_manifest`'s check can be reused.
-     - **Bundle checks:** refuse a `serial` lower than the last one seen. Each tool has `script.path` (relative to `/tools/`) and `script.sha256`; check the hash before showing or running the script.
-     - **Run:** `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '<file>'"`. Elevate when `admin` is true.
-     - **Inputs:** pass them as `RC_INPUT_<ID>` environment variables, never pasted into the script.
-     - **Output lines to act on:**
-       - `STATUS Label=Value|ok|warn|bad` (a status-card row; split on the first `=` and the last `|`)
-       - `PROGRESS n [text]`
-       - `RESULT ok|warn|fail msg`
-       - `LINK Label=https://…`
-       - `REBOOT`
-     - **Display:** `show_command_line` false = status card, true = live terminal. Strip `\0` from output (sfc and dism print UTF-16).
-     - **Reference code:** `engine/src/run.rs` (runner and UAC log-follow) and `studio/app.js` `ingest()` (line parsing).
+   - **Client Tools pane (built 2 Dec 2026):**
+     - **When:** a **Tools** button in the connection window, next to Disconnect. **It only shows while a support person is connected** (the user's choice, 2 Dec 2026, don't re-ask). A new connection waiting for Accept closes the pane, and the app refuses a run when nobody is connected. The admin app never shows it.
+     - **Pane:** the window gets 460 px wider and a WebView2 page fills the right side (`wry` 0.58 child web view; `src/slint_ui/tools_pane.rs`; the page is `ui-slint/tools-pane.html`, built into the exe). The page loads nothing (no URL, CSP `default-src 'none'`, navigation and new windows blocked, no dev tools, context menu or browser keys). It can only send `ready`, `refresh`, `script`, `list`, `run`, `stop`, `open` and `close`, naming a tool by id. WebView2 keeps its data in `%LOCALAPPDATA%\RustControll\WebView2`.
+     - **List and scripts:** `src/rustcontroll/tools.rs` downloads `tools.json` and `.sig` from https://rust.controll.co.za/tools/. It checks the signature with the trusted keys (today `UPDATE_PUB_KEY`), `format` 1, safe paths and hash format, and refuses a `serial` older than the newest seen (kept in `tools_serial` in the config folder). Scripts are downloaded when needed and their SHA-256 checked. Inputs are checked again: required, pattern, and fixed choices or the `list.ps1` pick list.
+     - **Runner:** `src/rustcontroll/tools_run.rs`.
+       - Not elevated: a PowerShell `-EncodedCommand` wrapper, inputs as `RC_INPUT_*` environment variables, output piped (`-OutputFormat Text`, PowerShell's own progress bars off).
+       - Admin: Windows asks (UAC). The elevated PowerShell checks the script's SHA-256 again, runs a copy from a new admin-only `C:\Windows\Temp\rc-tools-*` folder, reads the inputs from a temp file it deletes, and logs output to a file the app follows. So nothing can swap the script between the check and the run.
+       - Stop works for runs that are not elevated.
+     - **Look:** a list by group (last result as a dot) and a tool page with steps, inputs, "Show the script that will run", status card or live terminal, progress, result, links (https only, opened by the app), the restart notice, and a "This changes this PC" confirm before tools that change things. While a tool runs, only the live part redraws, so buttons such as Stop keep working.
    - **Bundle:** signed with the update key and verified against `UPDATE_PUB_KEY`; it is in `website/public/tools/` (`website/.gitattributes` keeps its bytes exact). **Live since 2 Dec 2026** at https://rust.controll.co.za/tools/ (the user said yes to the deploy). The 22-tool bundle is live too (deployed 2 Dec 2026); the bundle downloaded from the live site verifies (22 tools, every script hash matches). Republish: studio "Sign and publish" (or `rctools build`), then `cd website`, then `npm run deploy`.
    - **Tested:**
      - On this PC: Check licence status, Check disk health, Test the connection, Show recent errors (live, from the studio too), Clear the DNS cache through the UAC path (the user clicked Yes, output streamed, exit 0), Check Windows Defender, Show PC specs, Check drivers, Wi-Fi and internet speed test, Check Wi-Fi channels, and the Store-apps pick list (not elevated).
      - Safety: a wrong key or a changed script is rejected; the studio API refuses calls without its token or with a foreign Host.
-   - **Roadmap:** target "R7 · Windows tools pane" (7 of 10 ticked, 2 Dec 2026; republished).
+     - **Client pane (2 Dec 2026, on this PC, through a real admin connection to the installed copy):**
+       - The Tools button shows only after Accept.
+       - The pane downloads and verifies the live list (22 tools, 7 groups).
+       - Check licence status (status card), Show recent errors (terminal and the script view), and Clear the DNS cache through UAC (the user clicked Yes; hash checked again, admin-only copy, output streamed, exit 0).
+       - Stop on Check drivers ("Did not finish"); no temp folders left behind; the list serial is saved.
+       - Hide tools (880 back to 420 px wide) and Disconnect.
+     - The fix for Stop during fast output (only the live part redraws) was checked in a browser, not yet in the app.
+     - **This PC's installed copy runs a test build** of 0.5.2 with the pane (swapped in for the test). The original 0.5.2 exe is backed up in `D:\Tools\rc-installed-backup-0.5.2\`.
+   - **Roadmap:** target "R7 · Windows tools pane" (9 of 10 ticked, 2 Dec 2026; republished).
    - **Not tested:** every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, Windows edition change, Turn on Defender protections, Remove Store apps, Remove McAfee, Change Office edition).
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 

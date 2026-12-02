@@ -16,7 +16,8 @@ use serde_derive::Deserialize;
 use sha2::{Digest, Sha256};
 
 const REPO: &str = "vincentrathbone-web/RustControll";
-const UPDATE_PUB_KEY: &str = "yqvjCof1/qnoGCfq0MkbHtGyO5X57g7c/8EomIlqMrA=";
+/// Also signs the Tools pane's tool list (see `super::tools`).
+pub(crate) const UPDATE_PUB_KEY: &str = "yqvjCof1/qnoGCfq0MkbHtGyO5X57g7c/8EomIlqMrA=";
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
 pub struct Asset {
@@ -60,13 +61,18 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     a > b
 }
 
-/// Parses update.json only if `sig_b64` is a valid signature of it by `pub_key_b64`.
-pub fn verify_manifest(json: &[u8], sig_b64: &str, pub_key_b64: &str) -> ResultType<Manifest> {
+/// True when `sig_b64` (Base64, 64 bytes) is an Ed25519 signature of `data` by `pub_key_b64`.
+pub(crate) fn signature_ok(data: &[u8], sig_b64: &str, pub_key_b64: &str) -> ResultType<bool> {
     let pk = STANDARD.decode(pub_key_b64)?;
     let pk = PublicKey::from_slice(&pk).ok_or_else(|| anyhow!("bad public key"))?;
     let sig = STANDARD.decode(sig_b64.trim())?;
     let sig = Signature::from_bytes(&sig).map_err(|_| anyhow!("bad signature length"))?;
-    if !verify_detached(&sig, json, &pk) {
+    Ok(verify_detached(&sig, data, &pk))
+}
+
+/// Parses update.json only if `sig_b64` is a valid signature of it by `pub_key_b64`.
+pub fn verify_manifest(json: &[u8], sig_b64: &str, pub_key_b64: &str) -> ResultType<Manifest> {
+    if !signature_ok(json, sig_b64, pub_key_b64)? {
         bail!("the release signature does not match");
     }
     Ok(serde_json::from_slice(json)?)

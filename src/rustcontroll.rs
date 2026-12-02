@@ -12,6 +12,10 @@ use hbb_common::config;
 pub mod device_info;
 #[cfg(windows)]
 pub mod install;
+#[cfg(windows)]
+pub mod tools;
+#[cfg(windows)]
+pub mod tools_run;
 pub mod update;
 
 /// RustControll's own version, used for releases and the update check (RustDesk's is `crate::VERSION`).

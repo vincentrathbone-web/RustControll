@@ -33,6 +33,7 @@ There are two apps, built from this one repo:
 - ✅ Update card when a newer signed release exists. Nothing installs without a click. An installed copy updates through the installer (one admin prompt), and the Windows Apps list shows our version and "Controll IT Services".
 - ✅ Runs straight from the download (portable quick support), or **"Install on this PC"** on Home: one admin prompt, then it runs as a Windows service, starts with Windows, has shortcuts and an uninstall entry, keeps the same ID, and opens the installed window by itself. IT staff can use `RustControll.exe --silent-install`.
 - ✅ When it runs as a service, the wallpaper still comes from the signed-in user.
+- ✅ **Tools** pane while a support person is connected: signed Windows checks and fixes from our website (the list's signature and each script's fingerprint are checked before anything runs), shown as a status card or a live terminal. Windows asks for admin rights only when a tool needs them. Tested on this PC with licence status, recent errors, Clear the DNS cache (admin) and Stop.
 - ✅ Unsigned **MSIX** package for side-loading (`tools/make-msix.ps1`). It needs Windows 11 and an admin PowerShell (`Add-AppxPackage -AllowUnsigned`), runs like the portable exe, and is updated by installing a newer package.
 
 ### Admin app (your side)
@@ -60,6 +61,7 @@ There are two apps, built from this one repo:
 
 - ❌ Restart the customer's PC (would restart this PC).
 - ❌ The mouse on the customer's second or third screen.
+- ❌ The Tools that change the PC (activation, repairs, resets, Office, editions, Defender turn-on, Store apps, McAfee). Clear the DNS cache is the only one tested.
 
 ### Not built yet
 

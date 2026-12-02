@@ -88,10 +88,18 @@ export component ClientConnection inherits Window {
     // name is RustDesk's permission name: "keyboard", "file" or "clipboard".
     callback permission-changed(string, bool);
 
+    // Tools pane (src/slint_ui/tools_pane.rs): a web page shown on the right while connected.
+    in property <bool> tools-available: false;
+    in-out property <bool> tools-open: false;
+    in property <string> tools-error: "";
+    callback toggle-tools();
+    out property <length> pane-width: 460px;
+    property <length> main-width: root.width - (root.tools-open ? root.pane-width : 0px);
+
     title: app-name;
     preferred-width: 420px;
     preferred-height: 600px;
-    min-width: 360px;
+    min-width: root.tools-open ? 360px + root.pane-width : 360px;
     min-height: 520px;
     background: Theme.bg;
 
@@ -101,6 +109,9 @@ export component ClientConnection inherits Window {
 
     // ---------- Ask ----------
     if root.state == ConnState.ask: VerticalLayout {
+        x: 0;
+        width: root.main-width;
+        height: root.height;
         padding: 24px;
         spacing: 16px;
 
@@ -177,6 +188,9 @@ export component ClientConnection inherits Window {
 
     // ---------- Connected ----------
     if root.state == ConnState.connected: VerticalLayout {
+        x: 0;
+        width: root.main-width;
+        height: root.height;
         padding: 16px;
         spacing: 12px;
 
@@ -292,6 +306,32 @@ export component ClientConnection inherits Window {
             }
         }
 
-        BigButton { text: "Disconnect"; danger: true; clicked => { root.disconnect(); } }
+        HorizontalLayout {
+            spacing: 12px;
+            if root.tools-available: BigButton {
+                text: root.tools-open ? "Hide tools" : "Tools";
+                clicked => { root.toggle-tools(); }
+            }
+            BigButton { text: "Disconnect"; danger: true; clicked => { root.disconnect(); } }
+        }
+    }
+
+    // Behind the web view: only seen while it loads, or if WebView2 is missing.
+    if root.tools-open: Rectangle {
+        x: root.main-width;
+        y: 0;
+        width: root.pane-width;
+        height: root.height;
+        background: Theme.bg;
+        Rectangle { x: 0; width: 1px; background: Theme.line; }
+        Text {
+            x: 24px;
+            width: parent.width - 48px;
+            text: root.tools-error != "" ? root.tools-error : "Opening the tools…";
+            font-size: 13px;
+            color: Theme.muted;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
     }
 }
