@@ -72,8 +72,8 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
        - Check licence status (status card), Show recent errors (terminal and the script view), and Clear the DNS cache through UAC (the user clicked Yes; hash checked again, admin-only copy, output streamed, exit 0).
        - Stop on Check drivers ("Did not finish"); no temp folders left behind; the list serial is saved.
        - Hide tools (880 back to 420 px wide) and Disconnect.
-     - The fix for Stop during fast output (only the live part redraws) was checked in a browser, not yet in the app.
-     - **This PC's installed copy runs a test build** of 0.5.2 with the pane (swapped in for the test). The original 0.5.2 exe is backed up in `D:\Tools\rc-installed-backup-0.5.2\`.
+     - **Final build (3 Dec 2026, commit 7f76363be):** Stop during streaming output works in the app: Check drivers (status card, 3 rows in), and the Wi-Fi speed test in both the status card and the terminal ("Stopped", "Did not finish (exit code 1)", PowerShell gone). Each new run starts in the tool's normal view; "Show the command line" stays available while it runs (on purpose).
+     - **This PC's installed copy runs the final test build** (commit 7f76363be, still version 0.5.2, swapped in 3 Dec 2026). The original 0.5.2 exe is backed up in `D:\Tools\rc-installed-backup-0.5.2\`. A real release (version bump, full `--release` build, signing) is still to do.
    - **Roadmap:** target "R7 · Windows tools pane" (9 of 10 ticked, 2 Dec 2026; republished).
    - **Not tested:** every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, Windows edition change, Turn on Defender protections, Remove Store apps, Remove McAfee, Change Office edition).
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
