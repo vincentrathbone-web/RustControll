@@ -1,8 +1,8 @@
 {
   "format": 1,
   "publisher": "Controll IT Services",
-  "serial": 1796237211,
-  "generated": "2026-12-02T18:46:51Z",
+  "serial": 1796238629,
+  "generated": "2026-12-02T19:10:29Z",
   "categories": [
     {
       "os": "windows",
@@ -12,24 +12,103 @@
     },
     {
       "os": "windows",
+      "id": "security",
+      "name": "Security",
+      "order": 2
+    },
+    {
+      "os": "windows",
+      "id": "system",
+      "name": "System",
+      "order": 3
+    },
+    {
+      "os": "windows",
       "id": "repair",
       "name": "Repair",
-      "order": 2
+      "order": 4
     },
     {
       "os": "windows",
       "id": "network",
       "name": "Network",
-      "order": 3
+      "order": 5
     },
     {
       "os": "windows",
       "id": "office",
       "name": "Office & editions",
-      "order": 4
+      "order": 6
+    },
+    {
+      "os": "windows",
+      "id": "cleanup",
+      "name": "Clean-up",
+      "order": 7
     }
   ],
   "tools": [
+    {
+      "os": "windows",
+      "category": "cleanup",
+      "id": "cleanup.mcafee",
+      "name": "Remove McAfee",
+      "description": "Removes McAfee with McAfee's own removal tool (MCPR), then Defender takes over.",
+      "duration": "5–15 min + restart",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": true,
+      "version": 1,
+      "steps": [
+        "Lists the McAfee programs and Store apps on this PC",
+        "Removes the McAfee Store apps",
+        "Downloads McAfee's official removal tool (MCPR) and checks McAfee's signature on it",
+        "You click through MCPR on screen (it asks you to type a code)",
+        "Restart afterwards; Windows Defender turns on by itself"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/cleanup/mcafee/script.ps1",
+        "sha256": "d1602ebfd5bcbde994762675489d59b677041c997e9ca97ebeb735b1ad0e6839"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "cleanup",
+      "id": "cleanup.store-apps",
+      "name": "Remove Store apps",
+      "description": "Removes stock and pre-installed Store apps you tick, for every user.",
+      "duration": "1–5 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Lists the stock Microsoft apps and other pre-installed Store apps on this PC",
+        "Removes only the ones you tick, for every user",
+        "Also stops them coming back for new users",
+        "Never touches the Store, Windows Security or other core parts"
+      ],
+      "inputs": [
+        {
+          "id": "APPS",
+          "label": "Apps to remove",
+          "type": "multi",
+          "required": true
+        }
+      ],
+      "script": {
+        "path": "windows/cleanup/store-apps/script.ps1",
+        "sha256": "945e0c0be5b6be69b19746b0635e218363d64bc4bdff4f0077027d983210eb20"
+      },
+      "list": {
+        "path": "windows/cleanup/store-apps/list.ps1",
+        "sha256": "2a1530c3e94819d90ccc700eeb46e85e417b0562d28f33cc41a8496c8dedb409"
+      }
+    },
     {
       "os": "windows",
       "category": "licence",
@@ -162,6 +241,30 @@
     {
       "os": "windows",
       "category": "network",
+      "id": "network.speed-test",
+      "name": "Wi-Fi and internet speed test",
+      "description": "Shows the Wi-Fi link and measures internet speed and delay.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Reads the Wi-Fi or cable link speed and signal",
+        "Measures delay and download and upload speed with Cloudflare's speed test (about 35 MB of data)",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/network/speed-test/script.ps1",
+        "sha256": "d640cbe1b1791501e36e467b0e02bde7f857684d3937ad15f38d183afed5478c"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "network",
       "id": "network.test-connection",
       "name": "Test the connection",
       "description": "Checks the adapter, router, DNS and internet.",
@@ -181,6 +284,31 @@
       "script": {
         "path": "windows/network/test-connection/script.ps1",
         "sha256": "e3de95b7c6f6552b8a31d6e6d870685fe7d72e7cbfe8b673a1840605369f0546"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "network",
+      "id": "network.wifi-channels",
+      "name": "Check Wi-Fi channels",
+      "description": "Scans nearby Wi-Fi networks to see if neighbours clash with your channel.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Scans for nearby Wi-Fi networks",
+        "Counts the networks on and next to your channel",
+        "Suggests the least busy 2.4 GHz channel",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/network/wifi-channels/script.ps1",
+        "sha256": "a13ec2471a457cfb57e3c7e29ca92b1e28347045a1218ee4de204e9cb286f823"
       },
       "list": null
     },
@@ -226,6 +354,78 @@
       "script": {
         "path": "windows/office/install-m365/script.ps1",
         "sha256": "8c06a47ff7ad96ca88bdb1663487f418628a347a7161b9e12736c582faef6be0"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "office",
+      "id": "office.office-edition",
+      "name": "Change Office edition",
+      "description": "Swaps the installed Office for another edition without a full reinstall.",
+      "duration": "10–30 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Reads which Office is installed (Click-to-Run)",
+        "Downloads Microsoft's Office Deployment Tool and checks Microsoft's signature",
+        "Adds the edition you pick and removes the old one in one step, same language and update channel",
+        "Uses the product key you type, or you sign in afterwards for Microsoft 365",
+        "Close all Office apps first"
+      ],
+      "inputs": [
+        {
+          "id": "TARGET",
+          "label": "Change to",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "value": "O365BusinessRetail",
+              "label": "Microsoft 365 Business (Standard / Premium / Apps for business)"
+            },
+            {
+              "value": "O365ProPlusRetail",
+              "label": "Microsoft 365 Apps for enterprise"
+            },
+            {
+              "value": "O365HomePremRetail",
+              "label": "Microsoft 365 Personal or Family"
+            },
+            {
+              "value": "HomeBusiness2024Retail",
+              "label": "Office Home & Business 2024 (needs a key)"
+            },
+            {
+              "value": "Home2024Retail",
+              "label": "Office Home 2024 (needs a key)"
+            },
+            {
+              "value": "HomeBusiness2021Retail",
+              "label": "Office Home & Business 2021 (needs a key)"
+            },
+            {
+              "value": "Professional2021Retail",
+              "label": "Office Professional 2021 (needs a key)"
+            }
+          ]
+        },
+        {
+          "id": "PRODUCT_KEY",
+          "label": "Product key (leave empty for Microsoft 365)",
+          "type": "text",
+          "placeholder": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+          "pattern": "^([A-Za-z0-9]{5}-){4}[A-Za-z0-9]{5}$",
+          "required": false,
+          "secret": true
+        }
+      ],
+      "script": {
+        "path": "windows/office/office-edition/script.ps1",
+        "sha256": "ab52b85f1033bb127a7e988bcfe01e94b3f8cb85b9f30724edff12eaea12c2d1"
       },
       "list": null
     },
@@ -380,6 +580,107 @@
       "script": {
         "path": "windows/repair/windows-update-reset/script.ps1",
         "sha256": "f6f1569cab1c7270fdc2e8d6cb860696d68ebe36897ff7910d07f528edc26436"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "security",
+      "id": "security.defender-status",
+      "name": "Check Windows Defender",
+      "description": "Shows whether Defender and the firewall are on and up to date.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Finds which antivirus Windows is using",
+        "Reads each Defender protection and the virus definitions",
+        "Reads the firewall for each network type",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/security/defender-status/script.ps1",
+        "sha256": "e9fa8b032d417c431dd6839a913b38627a14038441188282ed036d92b8bc5dfd"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "security",
+      "id": "security.defender-turn-on",
+      "name": "Turn on all Defender protections",
+      "description": "Switches on Defender's protections and the firewall, then updates virus definitions.",
+      "duration": "1–3 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Stops if another antivirus is in charge",
+        "Turns on real-time, cloud, behaviour, download, unwanted-app and network protection",
+        "Turns on the firewall for every network type",
+        "Updates the virus definitions",
+        "Tamper protection can only be turned on by hand in Windows Security"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/security/defender-turn-on/script.ps1",
+        "sha256": "a8e94f18b5bb5510149cf0ba7df6ae57b36ba3550922258cbf077eb3ae08feb4"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "system",
+      "id": "system.drivers",
+      "name": "Check drivers",
+      "description": "Finds devices with driver problems, old graphics drivers and driver updates.",
+      "duration": "1–3 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Lists devices that have a problem or no driver",
+        "Shows the graphics driver version and age",
+        "Asks Windows Update which driver updates are waiting",
+        "Gives links to the maker's driver pages",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/system/drivers/script.ps1",
+        "sha256": "16a20634d6e2ddf2f893758a281dab389448aae29fba1f11f447716b3c992046"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "system",
+      "id": "system.pc-specs",
+      "name": "Show PC specs",
+      "description": "Maker, model, processor, memory, disks, graphics and Windows version.",
+      "duration": "Under 1 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Reads the PC's hardware details",
+        "Reads the Windows version",
+        "Changes nothing"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/system/pc-specs/script.ps1",
+        "sha256": "38868bc71e23b34bbbdc5126afc67ffe3fc0ad8921342b545b41932c7a15dad3"
       },
       "list": null
     }

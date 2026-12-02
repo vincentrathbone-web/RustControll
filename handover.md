@@ -46,13 +46,13 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
        - the format spec `SPEC.md` (the client pane must follow it)
        - the web Tools studio (`studio/`)
        - the Rust engine `rctools` (`engine/`: serve, check, build, verify, run)
-       - 13 Windows tools in `packs/windows/<category>/<tool>/`
+       - 22 Windows tools in `packs/windows/<category>/<tool>/` (groups: Licence, Security, System, Repair, Network, Office & editions, Clean-up)
      - **Studio:** start it with `rctools serve`, at `http://127.0.0.1:8770/`.
      - **User's later choices (don't re-ask):**
        - The studio must be web-based and self-hostable for any admin.
        - The layout is OS first, then category; Linux and Android packs come later.
        - The client trusts a list of keys (today only `UPDATE_PUB_KEY`).
-       - Phase 1 is the 13 canvas tools. Next: Defender, specs, drivers, Wi-Fi speed and channels, Store apps, McAfee removal, Office edition.
+       - Phase 1 was the 13 canvas tools; batch 2 (built 2 Dec 2026) added Defender check and turn-on, PC specs, drivers, Wi-Fi speed test, Wi-Fi channels, Store apps (pick list), McAfee removal (MCPR) and Office edition change. Later: OneDrive, SharePoint, Outlook setup.
    - **What the client pane needs:**
      - **Download:** `https://rust.controll.co.za/tools/tools.json` and `tools.json.sig`.
      - **Signature:** Base64 Ed25519 over the exact bytes of `tools.json`, the same scheme as `update.json.sig`. Check it with `UPDATE_PUB_KEY`; `verify_manifest`'s check can be reused.
@@ -67,12 +67,12 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
        - `REBOOT`
      - **Display:** `show_command_line` false = status card, true = live terminal. Strip `\0` from output (sfc and dism print UTF-16).
      - **Reference code:** `engine/src/run.rs` (runner and UAC log-follow) and `studio/app.js` `ingest()` (line parsing).
-   - **Bundle:** signed with the update key and verified against `UPDATE_PUB_KEY`; it is in `website/public/tools/` (`website/.gitattributes` keeps its bytes exact). **Live since 2 Dec 2026** at https://rust.controll.co.za/tools/ (the user said yes to the deploy). The bundle downloaded from the live site verifies. Republish: studio "Sign and publish" (or `rctools build`), then `cd website`, then `npm run deploy`.
+   - **Bundle:** signed with the update key and verified against `UPDATE_PUB_KEY`; it is in `website/public/tools/` (`website/.gitattributes` keeps its bytes exact). **Live since 2 Dec 2026** at https://rust.controll.co.za/tools/ (the user said yes to the deploy). The bundle downloaded from the live site verifies (13 tools). The 22-tool bundle is signed and verified in `website/public/tools/` but not deployed yet. Republish: studio "Sign and publish" (or `rctools build`), then `cd website`, then `npm run deploy`.
    - **Tested:**
-     - On this PC: Check licence status, Check disk health, Test the connection, Show recent errors (live, from the studio too), and Clear the DNS cache through the UAC path (the user clicked Yes, output streamed, exit 0).
+     - On this PC: Check licence status, Check disk health, Test the connection, Show recent errors (live, from the studio too), Clear the DNS cache through the UAC path (the user clicked Yes, output streamed, exit 0), Check Windows Defender, Show PC specs, Check drivers, Wi-Fi and internet speed test, Check Wi-Fi channels, and the Store-apps pick list (not elevated).
      - Safety: a wrong key or a changed script is rejected; the studio API refuses calls without its token or with a foreign Host.
-   - **Roadmap:** target "R7 · Windows tools pane" (6 of 10 ticked, 2 Dec 2026; republished).
-   - **Not tested:** every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, edition change).
+   - **Roadmap:** target "R7 · Windows tools pane" (7 of 10 ticked, 2 Dec 2026; republished).
+   - **Not tested:** every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, Windows edition change, Turn on Defender protections, Remove Store apps, Remove McAfee, Change Office edition).
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
 ## To-do list (2 Dec 2026; tick here and in the roadmap)
