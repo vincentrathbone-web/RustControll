@@ -71,6 +71,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
    - **Tested:**
      - On this PC: Check licence status, Check disk health, Test the connection, Show recent errors (live, from the studio too), and Clear the DNS cache through the UAC path (the user clicked Yes, output streamed, exit 0).
      - Safety: a wrong key or a changed script is rejected; the studio API refuses calls without its token or with a foreign Host.
+   - **Roadmap:** target "R7 · Windows tools pane" (6 of 10 ticked, 2 Dec 2026; republished).
    - **Not tested:** every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, edition change).
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 

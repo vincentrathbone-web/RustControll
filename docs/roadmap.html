@@ -89,6 +89,7 @@ footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line)
       <li>Unattended access per device, only if the customer turns it on</li>
       <li>"Request help" button in the client app</li>
       <li>More device info (to be decided)</li>
+      <li>Tools for Linux and Android, and "recipes" (several tools in one run)</li>
     </ul>
     <p class="muted" style="font-size:13px">Not planned: syncing the device list through the VDS, session recording, remote command line, file transfer log, password lock on the admin app.</p>
   </section>
@@ -244,6 +245,18 @@ const GROUPS = [
       ['Your ID: copy, WhatsApp and email icon buttons (WhatsApp and email greyed out until the next phase)', true],
       ['Admin: Ctrl+Alt+Del greyed out when the customer’s app is not installed (built; test on a second PC)', false],
       ['Windows shortcuts (Win key, Alt+Tab and others) go to the customer’s PC (built; test on a second PC)', false],
+    ]},
+    { name: 'R7 · Windows tools pane', note: 'Signed checks and fixes the customer can see, from a private tools repo', tasks: [
+      ['Mock-up: Tools pane and Tools studio', true],
+      ['Tool format written down (SPEC.md: tool folders, STATUS lines, inputs, signed bundle)', true],
+      ['Private tools repo with the web Tools studio and the rctools engine', true],
+      ['First 13 Windows tools: licence, repair, network, Office & editions', true],
+      ['Read-only tools and the admin (UAC) test path tested on this PC', true],
+      ['Signed tool list live on rust.controll.co.za/tools (checked from the live site)', true],
+      ['Tools button and slide-out WebView2 pane in the client app', false],
+      ['App-side runner: signature and hash check, UAC, live output, status card', false],
+      ['Test the tools that change the PC (activation, repairs, resets, Office, edition) on a test PC', false],
+      ['More Windows tools: Defender, PC specs, drivers, Wi-Fi speed and channels, Store apps, McAfee removal', false],
     ]},
   ]},
 ];
