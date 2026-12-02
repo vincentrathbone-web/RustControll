@@ -41,7 +41,7 @@ Can be done on this PC:
 - [x] File rows are now proper list items for screen readers and UI Automation: the plain action selects (like a click), "expand" opens a folder (like a double-click). `tools/live-test/uia.ps1 -Expand` uses it.
 - [x] File transfer: multi-select (2 Dec 2026, live-tested on one PC). Click picks one row, Ctrl+click adds or removes, Shift+click picks a range. Send, Get and Delete act on every selected item (one job each; Delete asks "Delete these N items?" with the names). Rename needs exactly one. The selection clears after Send/Get. A row's accessibility action toggles it (Windows sends Select/Add/Remove as one action), so screen readers can pick several too; buttons report when they are disabled.
 - [ ] Switch between the customer's monitors.
-- [ ] Copy and paste between the two PCs.
+- [ ] Copy and paste between the two PCs. *Started 2 Dec 2026: the client already has the Accept switch ("Share the clipboard", RustDesk permission `clipboard`, `cm.rs`), and the admin session sets `server_clipboard_enabled` (`session.rs`). Next: find how RustDesk's client engine starts clipboard sync (`src/client.rs`, `io_loop.rs`) and turn it on for our Slint session, then live-test text copy both ways.*
 - [ ] First branded release (bump `VERSION`, Full build, sign, publish on GitHub; needs the user's OK to publish).
 - [ ] Test: update an installed copy (`--rc-update`) with that release.
 - [ ] Test: "Open the folder" after a CSV export, and Remove device.
