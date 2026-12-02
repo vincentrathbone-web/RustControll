@@ -16,20 +16,21 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 ## Current state (2 Dec 2026)
 
 - **Version:** `VERSION = "0.5.2"` in `src/rustcontroll.rs`. Latest commit on `master` is pushed to GitHub.
-- **Release:** v0.5.2 "RustControll 0.5.2" is the first branded release and GitHub's Latest (2 Dec 2026): `RustControll.exe`, `RustControllAdmin.exe`, `RustControll-0.5.2.msix`, `update.json`, `update.json.sig`. Files in `D:Toolsc-release-0.5.2signed`. The v0.5.1 test release and its tag were deleted (user's choice).
-- **Unit tests:** 27 pass (2 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
+- **Release:** v0.5.2 "RustControll 0.5.2" is the first branded release and GitHub's Latest (2 Dec 2026): `RustControll.exe`, `RustControllAdmin.exe`, `RustControll-0.5.2.msix`, `update.json`, `update.json.sig`. Files in `D:\Tools\rc-release-0.5.2\signed`. The v0.5.1 test release and its tag were deleted (user's choice).
+- **Unit tests:** 30 pass (2 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
 - **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding. **Packaging (2 Dec 2026):** Install on this PC (service), a session through the service, wallpaper under SYSTEM, uninstall, the unsigned MSIX.
 - **Also tested live (2 Dec 2026):** file delete, rename and multi-select; switching the customer's screens; export "Open the folder"; Remove device; updating an **installed** copy (0.5.1 to 0.5.2).
-- **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, copy and paste between PCs (works in the engine; one-PC log check only). Nothing has been tested between two real PCs yet.
+- **Tested by the user on a second PC (confirmed 2 Dec 2026):** copy and paste both ways, mouse and keyboard (with wheel and Ctrl+letter shortcuts), and a full session between two real PCs.
+- **Built but not live-tested:** Restart, and the mouse on the customer's second or third screen.
 - **Not done yet:** pilot. v2: unattended access, "Request help".
 - **Website:** live at https://rust.controll.co.za (the GitHub repo's website link points there since 2 Dec 2026).
 
 ## Plan (next steps, in order)
 
-1. **Second-PC test** (a second PC or VM): mouse, keyboard, wheel, Ctrl+letter shortcuts, Restart, and a real two-PC session. Also try "Open the folder" and Remove device.
+1. **Second-PC test: mostly done** (the user confirmed copy and paste, mouse and keyboard, and a full two-PC session on 2 Dec 2026). Left: Restart, and the mouse on the customer's second or third screen.
 2. **Packaging: done and live-tested (see "Packaging" below).** Left: test updating an installed copy with the next release. User's choices (2 Dec 2026, don't re-ask): built-in installer exe **and** an unsigned side-loadable MSIX (no MSI); installed client runs as a Windows service; names `RustControll.exe` and `RustControllAdmin.exe`.
 3. **First branded release: done** (v0.5.2, 2 Dec 2026).
-4. **File transfer and session extras: done** (delete, rename, multi-select, screen switching; clipboard needs only the second-PC test).
+4. **File transfer and session extras: done** (delete, rename, multi-select, screen switching; clipboard tested on a second PC).
 5. **Website: live** at https://rust.controll.co.za (2 Dec 2026; see "Website" below).
 6. **Pilot** with one or two customers.
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
@@ -43,16 +44,17 @@ Can be done on this PC:
 - [x] File rows are now proper list items for screen readers and UI Automation: the plain action selects (like a click), "expand" opens a folder (like a double-click). `tools/live-test/uia.ps1 -Expand` uses it.
 - [x] File transfer: multi-select (2 Dec 2026, live-tested on one PC). Click picks one row, Ctrl+click adds or removes, Shift+click picks a range. Send, Get and Delete act on every selected item (one job each; Delete asks "Delete these N items?" with the names). Rename needs exactly one. The selection clears after Send/Get. A row's accessibility action toggles it (Windows sends Select/Add/Remove as one action), so screen readers can pick several too; buttons report when they are disabled.
 - [x] Switch between the customer's monitors (2 Dec 2026, live-tested on this 4-screen PC): Screen 1…n buttons in the session toolbar (only with 2+ screens; the current one is blue). The picture switches (checked by its shape: 16:9 to 9:16 and back). Also fixed: mouse moves now add the shown screen's top-left corner (from `set_display`), because the customer's side moves to whole-desktop positions; this matters on any screen not at 0,0. That part needs the second-PC mouse test.
-- [ ] Copy and paste between the two PCs: **works in the engine already, no code needed** (2 Dec 2026). A normal session starts RustDesk's clipboard sync (`io_loop.rs` calls `Client::try_start_clipboard`; `server_clipboard_enabled` follows the customer's "Share the clipboard" switch). One-PC log check: both sides subscribe a clipboard listener, and copying on the admin side logged "clipboard updated on host" in the client's log. Left: test both directions on a second PC (moved to that list).
+- [x] Copy and paste between the two PCs (the user tested it both ways on a second PC, 2 Dec 2026): **works in the engine already, no code needed** (2 Dec 2026). A normal session starts RustDesk's clipboard sync (`io_loop.rs` calls `Client::try_start_clipboard`; `server_clipboard_enabled` follows the customer's "Share the clipboard" switch). One-PC log check: both sides subscribe a clipboard listener, and copying on the admin side logged "clipboard updated on host" in the client's log. Left: test both directions on a second PC (moved to that list).
 - [x] First branded release v0.5.2 (Full builds 14 min each, smoke-tested, signed, published as Latest).
 - [x] Test: update an installed copy. The installed 0.5.1 copy showed "Version 0.5.2 is ready to install"; Update, one admin prompt, new exe in place and service running in 34 s (hash matches the release), window reopened by itself.
-- [x] Test: "Open the folder" after a CSV export (opens Downloads in File Explorer) and Remove device (asks "Remove <name>?", removes it from the screen and `devices.json`, keeps the others). 2 Dec 2026, with a made-up device; the store was backed up to `D:Toolsc-admin-store-backup-*` first.
+- [x] Test: "Open the folder" after a CSV export (opens Downloads in File Explorer) and Remove device (asks "Remove <name>?", removes it from the screen and `devices.json`, keeps the others). 2 Dec 2026, with a made-up device; the store was backed up to `D:\Tools\rc-admin-store-backup-*` first.
 - [x] Window icons: every app window (client Home and connection; admin Devices, Session and Files) showed the plain Windows icon in its title bar. Each Slint window now sets `icon: @image-url("../res/brand/app-icon.png")` (the exe icon does not reach Slint windows). Checked 2 Dec 2026 on both release-fast builds: the purple shield shows in the title bar.
 
 Needs a second PC or VM:
-- [ ] Test: mouse and keyboard, wheel direction, Ctrl+letter shortcuts, and the mouse on a second or third screen of the customer.
+- [x] Test: mouse and keyboard, wheel direction, Ctrl+letter shortcuts (the user tested them on a second PC, 2 Dec 2026).
+- [ ] Test: the mouse on a second or third screen of the customer.
 - [ ] Test: Restart the customer's PC.
-- [ ] Test: a full session between two real PCs, including copy and paste both ways.
+- [x] Test: a full session between two real PCs, including copy and paste both ways (the user, 2 Dec 2026).
 
 Needs the user:
 - [x] Website: choose a host (Cloudflare Pages, rust.controll.co.za) and build the new site (2 Dec 2026).
@@ -265,8 +267,8 @@ Needs the user:
   - Device details were saved. Disconnect closed both sides.
   - Live screenshot: `docs/screens/live-admin-devices.png`. Session captures are not kept, because they show this PC's desktop.
 - ⚠️ **One-PC quirk:** both copies share one ID here, so the server's stored key can mismatch ("pk mismatch, fall back to non-secure"). The session window then asks "Insecure connection… Continue anyway?". On real customer PCs this should not happen.
-- ⚠️ **Not live-tested yet:** mouse and keyboard input (testing on one PC would type into this PC's own desktop). Test with a second PC or VM. Also untested: wheel direction and Ctrl+letter shortcuts.
-- **R2 still open (later):** multi-monitor switch and clipboard. (Chat and restart were done in R3; history, CSV export, brand/model and tile wallpapers in R4.)
+- ✅ **Mouse and keyboard** (with wheel and Ctrl+letter shortcuts) were tested by the user on a second PC (2 Dec 2026).
+- **R2 left:** the mouse on the customer's second or third screen (second-PC test). Multi-monitor switch and clipboard are done. (Chat and restart were done in R3; history, CSV export, brand/model and tile wallpapers in R4.)
 - Unit tests: 17 after R3 (`cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`).
 - Copies: client `D:\Tools\rc-client\`, admin `D:\Tools\rc-admin2\` (the old Sciter admin-test copy in `D:\Tools\rc-admin\` is no longer needed).
 

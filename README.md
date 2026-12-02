@@ -17,7 +17,7 @@ There are two apps, built from this one repo:
 - Releases: https://github.com/vincentrathbone-web/RustControll/releases
 - Screens: [docs/screens/](docs/screens/)
 
-> **Status:** first branded release, [0.5.2](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.5.2). Not yet given to customers. Everything below marked ✅ was tested live, but on **one PC** (admin and client side by side). A test between two real PCs is still to do.
+> **Status:** first branded release, [0.5.2](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.5.2). Not yet given to customers. Everything below marked ✅ was tested live, mostly on **one PC** (admin and client side by side). Mouse and keyboard, copy and paste, and a full session were also tested between two real PCs.
 
 ## Features
 
@@ -40,6 +40,8 @@ There are two apps, built from this one repo:
 - ✅ Devices window: tiles grouped by customer, showing the customer's wallpaper and live online dots (refreshed every 30 s).
 - ✅ Add device (by ID) and New customer, with clear error messages. Saved on this PC only.
 - ✅ Double-click a tile to connect. The session window shows the live remote screen.
+- ✅ Mouse and keyboard control, wheel and Ctrl+letter shortcuts (tested between two PCs).
+- ✅ Copy and paste of text both ways (RustDesk's engine, on when the customer leaves "Share the clipboard" on; tested between two PCs).
 - ✅ Session toolbar: Screen 1, 2, … buttons when the customer has more than one screen, Chat (with unread count), Files, Reconnect, Restart (asks first), Ctrl+Alt+Del, Disconnect.
 - ✅ **Sessions always start with the customer's sound off.**
 - ✅ Two-pane file transfer: this PC and the customer's PC, send and get files or folders (several at once: Ctrl+click or Shift+click), new folder, **rename and delete** on both sides (asks first; folders with everything inside), progress, cancel, and "Replace this file?" with "Do this for all".
@@ -56,9 +58,8 @@ There are two apps, built from this one repo:
 
 ### Built, but not tested live yet
 
-- ❌ Mouse and keyboard control, wheel direction and Ctrl+letter shortcuts (testing on one PC would type into this PC itself).
 - ❌ Restart the customer's PC (would restart this PC).
-- ❌ Copy and paste of text between the two PCs (RustDesk's engine, on when the customer leaves "Share the clipboard" on). On one PC the logs show text going from the admin to the customer; both PCs share one clipboard there, so the full check needs a second PC.
+- ❌ The mouse on the customer's second or third screen.
 
 ### Not built yet
 
