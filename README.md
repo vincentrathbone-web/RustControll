@@ -56,13 +56,14 @@ There are two apps, built from this one repo:
 
 - ❌ Mouse and keyboard control, wheel direction and Ctrl+letter shortcuts (testing on one PC would type into this PC itself).
 - ❌ Restart the customer's PC (would restart this PC).
+- ❌ Copy and paste of text between the two PCs (RustDesk's engine, on when the customer leaves "Share the clipboard" on). On one PC the logs show text going from the admin to the customer; both PCs share one clipboard there, so the full check needs a second PC.
 - ❌ "Open the folder" after a CSV export, and Remove device.
 - ❌ The Windows Apps list showing our version and publisher (the service fixes it when it starts; needs an install test).
 - ❌ Updating an **installed** copy (it goes through the installer with an admin prompt; needs a new release to test).
 
 ### Not built yet
 
-- ❌ Multi-monitor switching. Clipboard work.
+- ❌ Multi-monitor switching.
 - ❌ Public website host and a pilot with real customers.
 - Later (version 2): unattended access (only if the customer turns it on) and a "Request help" button.
 
