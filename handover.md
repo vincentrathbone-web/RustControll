@@ -40,7 +40,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
    - **Dynamic:** the user keeps the tools in a new private repo. A publish step signs the tool list and scripts with the update key and puts them on the website (`rust.controll.co.za/tools/`). New tools need no new app release.
    - **Pane is a web page:** an embedded WebView2 page (the user's choice, an exception to "Slint only" for this pane).
    - **Safety rule:** the page can only ask the app to run a tool by its id. The app downloads the script and signature, checks the signature, shows the customer what will run, and asks Windows for admin rights (UAC, the customer clicks Yes).
-   - **Next:** a clickable HTML mock-up of the pane for the user to review, then build.
+   - **Mock-up (2 Dec 2026):** https://claude.ai/artifact/99vfCHyDvczMPjnJAULcic (Design canvas, clickable). Waiting for the user's feedback, then build: private tools repo + publish/sign script, WebView2 pane, app-side runner with signature check and UAC.
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
 ## To-do list (2 Dec 2026; tick here and in the roadmap)
