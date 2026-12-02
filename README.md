@@ -39,7 +39,7 @@ There are two apps, built from this one repo:
 - ✅ Devices window: tiles grouped by customer, showing the customer's wallpaper and live online dots (refreshed every 30 s).
 - ✅ Add device (by ID) and New customer, with clear error messages. Saved on this PC only.
 - ✅ Double-click a tile to connect. The session window shows the live remote screen.
-- ✅ Session toolbar: Chat (with unread count), Files, Reconnect, Restart (asks first), Ctrl+Alt+Del, Disconnect.
+- ✅ Session toolbar: Screen 1, 2, … buttons when the customer has more than one screen, Chat (with unread count), Files, Reconnect, Restart (asks first), Ctrl+Alt+Del, Disconnect.
 - ✅ **Sessions always start with the customer's sound off.**
 - ✅ Two-pane file transfer: this PC and the customer's PC, send and get files or folders (several at once: Ctrl+click or Shift+click), new folder, **rename and delete** on both sides (asks first; folders with everything inside), progress, cancel, and "Replace this file?" with "Do this for all".
 - ✅ Device details page: wallpaper, Windows version, brand, model, computer name, user, client version, session history with notes, month summary.
@@ -63,7 +63,6 @@ There are two apps, built from this one repo:
 
 ### Not built yet
 
-- ❌ Multi-monitor switching.
 - ❌ Public website host and a pilot with real customers.
 - Later (version 2): unattended access (only if the customer turns it on) and a "Request help" button.
 

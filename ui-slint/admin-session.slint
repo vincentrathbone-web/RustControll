@@ -10,13 +10,17 @@ import { ChatMsg } from "client-connection.slint";
 component ToolButton inherits Rectangle {
     in property <string> text;
     in property <bool> danger: false;
+    in property <bool> selected: false;
+    in property <string> label: text;
     callback clicked();
     height: 30px;
-    width: t.preferred-width + 24px;
+    width: max(30px, t.preferred-width + 24px);
     border-radius: 7px;
-    background: danger ? (ta.pressed ? #d62f26 : Theme.red) : (ta.pressed ? #4a4a4f : (ta.has-hover ? #3a3a3e : #2c2c2e));
+    background: danger ? (ta.pressed ? #d62f26 : Theme.red)
+        : selected ? Theme.bubble-me
+        : (ta.pressed ? #4a4a4f : (ta.has-hover ? #3a3a3e : #2c2c2e));
     accessible-role: button;
-    accessible-label: text;
+    accessible-label: label;
     accessible-action-default => { clicked(); }
     t := Text { text: root.text; color: white; font-size: 13px; font-weight: 500; }
     ta := TouchArea { clicked => { root.clicked(); } }
@@ -40,6 +44,9 @@ export component AdminSession inherits Window {
     in-out property <bool> show-chat: false;
     in-out property <int> unread: 0;
     in-out property <bool> show-restart: false;
+    // The customer's screens: buttons 1..n show when there is more than one.
+    in property <int> screen-count: 1;
+    in property <int> current-screen: 0;
 
     // kind: 0 move, 1 down, 2 up (RustDesk's MOUSE_TYPE_*). buttons: 1 left, 2 right, 4 middle.
     // x / y are in remote-screen pixels.
@@ -54,6 +61,7 @@ export component AdminSession inherits Window {
     callback open-files();
     callback reconnect();
     callback restart();
+    callback pick-screen(int);
 
     title: (peer-name != "" ? peer-name : peer-id-text) + " · " + company + " Support";
     preferred-width: 1280px;
@@ -83,6 +91,16 @@ export component AdminSession inherits Window {
                 Text { text: root.quality; color: #a1a1a6; font-size: 12px; vertical-alignment: center; }
                 if !root.keyboard-allowed: Text { text: "· View only (customer turned off mouse and keyboard)"; color: Theme.orange; font-size: 12px; vertical-alignment: center; }
                 Rectangle { }
+                if root.screen-count > 1: Text { text: "Screen"; color: #a1a1a6; font-size: 12px; vertical-alignment: center; }
+                for n in (root.screen-count > 1 ? root.screen-count : 0): VerticalLayout {
+                    alignment: center;
+                    ToolButton {
+                        text: n + 1;
+                        label: "Screen " + (n + 1);
+                        selected: n == root.current-screen;
+                        clicked => { root.pick-screen(n); fs.focus(); }
+                    }
+                }
                 VerticalLayout { alignment: center; ToolButton { text: root.unread > 0 ? "Chat (" + root.unread + ")" : "Chat"; clicked => { root.show-chat = !root.show-chat; root.unread = 0; } } }
                 VerticalLayout { alignment: center; ToolButton { text: "Files"; clicked => { root.open-files(); } } }
                 VerticalLayout { alignment: center; ToolButton { text: "Reconnect"; clicked => { root.reconnect(); } } }

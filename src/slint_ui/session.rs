@@ -109,6 +109,9 @@ struct Shared {
     session_log: Option<String>,
     direct: Option<bool>,
     insecure_prompt: bool,
+    // Top-left corner of the screen shown, on the customer's whole desktop. The remote moves
+    // the mouse to desktop positions, so this is added to every move.
+    origin: (i32, i32),
 }
 
 #[derive(Clone, Default)]
@@ -152,27 +155,37 @@ impl InvokeUiSession for SlintSessionHandler {
     fn set_cursor_id(&self, _id: String) {}
     fn set_cursor_position(&self, _cp: CursorPosition) {}
 
-    fn set_display(&self, _x: i32, _y: i32, w: i32, h: i32, _cursor_embedded: bool, _scale: f64) {
+    fn set_display(&self, x: i32, y: i32, w: i32, h: i32, _cursor_embedded: bool, _scale: f64) {
+        self.shared.lock().unwrap().origin = (x, y);
         self.ui(move |win| {
             win.set_remote_w(w);
             win.set_remote_h(h);
         });
     }
 
-    fn switch_display(&self, _display: &SwitchDisplay) {}
+    fn switch_display(&self, display: &SwitchDisplay) {
+        let n = display.display;
+        self.ui(move |w| w.set_current_screen(n));
+    }
 
     fn set_peer_info(&self, pi: &PeerInfo) {
         let id = self.peer_id.lock().unwrap().clone();
         record_peer(&id, pi, &mut self.shared.lock().unwrap().session_log);
         let name = pi.hostname.clone();
+        let (screens, current) = (pi.displays.len() as i32, pi.current_display);
         self.ui(move |w| {
+            w.set_screen_count(screens.max(1));
+            w.set_current_screen(current);
             w.set_peer_name(name.into());
             w.set_status_title("".into());
             w.set_status_text("".into());
         });
     }
 
-    fn set_displays(&self, _displays: &Vec<DisplayInfo>) {}
+    fn set_displays(&self, displays: &Vec<DisplayInfo>) {
+        let screens = (displays.len() as i32).max(1);
+        self.ui(move |w| w.set_screen_count(screens));
+    }
     fn set_platform_additions(&self, _data: &str) {}
     fn on_connected(&self, _conn_type: ConnType) {}
     fn update_privacy_mode(&self) {}
@@ -303,7 +316,9 @@ impl InvokeUiSession for SlintSessionHandler {
 
     fn next_rgba(&self, _display: usize) {}
     fn set_multiple_windows_session(&self, _sessions: Vec<WindowsSession>) {}
-    fn set_current_display(&self, _disp_idx: i32) {}
+    fn set_current_display(&self, disp_idx: i32) {
+        self.ui(move |w| w.set_current_screen(disp_idx));
+    }
     fn update_record_status(&self, _start: bool) {}
     fn printer_request(&self, _id: i32, _path: String) {}
     fn handle_screenshot_resp(&self, _sid: String, _msg: String) {}
@@ -353,9 +368,11 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
     }
 
     let s = session.clone();
+    let h = handler.clone();
     window.on_mouse(move |kind, buttons, x, y| {
         // Down / up carry no position: the remote uses the last move.
-        let (x, y) = if kind == 0 { (x, y) } else { (0, 0) };
+        let (ox, oy) = h.shared.lock().unwrap().origin;
+        let (x, y) = if kind == 0 { (x + ox, y + oy) } else { (0, 0) };
         s.send_mouse((buttons << 3) | kind, x, y, false, false, false, false);
     });
 
@@ -408,6 +425,9 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
 
     let s = session.clone();
     window.on_ctrl_alt_del(move || s.ctrl_alt_del());
+
+    let s = session.clone();
+    window.on_pick_screen(move |n| s.switch_display(n));
 
     let (s, h) = (session.clone(), handler.clone());
     window.on_disconnect(move || {

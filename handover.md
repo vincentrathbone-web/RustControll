@@ -40,14 +40,14 @@ Can be done on this PC:
 - [x] Fixed: the Files window had no "Continue anyway" for the "Insecure connection" question, so it could never connect when that question came up.
 - [x] File rows are now proper list items for screen readers and UI Automation: the plain action selects (like a click), "expand" opens a folder (like a double-click). `tools/live-test/uia.ps1 -Expand` uses it.
 - [x] File transfer: multi-select (2 Dec 2026, live-tested on one PC). Click picks one row, Ctrl+click adds or removes, Shift+click picks a range. Send, Get and Delete act on every selected item (one job each; Delete asks "Delete these N items?" with the names). Rename needs exactly one. The selection clears after Send/Get. A row's accessibility action toggles it (Windows sends Select/Add/Remove as one action), so screen readers can pick several too; buttons report when they are disabled.
-- [ ] Switch between the customer's monitors.
+- [x] Switch between the customer's monitors (2 Dec 2026, live-tested on this 4-screen PC): Screen 1…n buttons in the session toolbar (only with 2+ screens; the current one is blue). The picture switches (checked by its shape: 16:9 to 9:16 and back). Also fixed: mouse moves now add the shown screen's top-left corner (from `set_display`), because the customer's side moves to whole-desktop positions; this matters on any screen not at 0,0. That part needs the second-PC mouse test.
 - [ ] Copy and paste between the two PCs: **works in the engine already, no code needed** (2 Dec 2026). A normal session starts RustDesk's clipboard sync (`io_loop.rs` calls `Client::try_start_clipboard`; `server_clipboard_enabled` follows the customer's "Share the clipboard" switch). One-PC log check: both sides subscribe a clipboard listener, and copying on the admin side logged "clipboard updated on host" in the client's log. Left: test both directions on a second PC (moved to that list).
 - [ ] First branded release (bump `VERSION`, Full build, sign, publish on GitHub; needs the user's OK to publish).
 - [ ] Test: update an installed copy (`--rc-update`) with that release.
 - [ ] Test: "Open the folder" after a CSV export, and Remove device.
 
 Needs a second PC or VM:
-- [ ] Test: mouse and keyboard, wheel direction, Ctrl+letter shortcuts.
+- [ ] Test: mouse and keyboard, wheel direction, Ctrl+letter shortcuts, and the mouse on a second or third screen of the customer.
 - [ ] Test: Restart the customer's PC.
 - [ ] Test: a full session between two real PCs, including copy and paste both ways.
 
