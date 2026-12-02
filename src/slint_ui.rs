@@ -14,6 +14,8 @@ slint::include_modules!();
 mod cm;
 #[cfg(windows)]
 mod install_ui;
+#[cfg(windows)]
+mod single;
 mod updates;
 #[cfg(feature = "admin")]
 mod admin;
@@ -81,6 +83,58 @@ pub fn start(args: &mut [String]) {
     }
 }
 
+/// Keeps a window's size when it is dragged to a screen with other scaling (125% to 100%).
+/// Windows and winit can leave it an odd size, and the pointer jump between such screens can
+/// land on a top edge and maximise it. Within a moment of a scaling change this puts back the
+/// size from before and undoes that maximise; maximising at other times is left alone.
+fn keep_size_on_scale_change(
+    window: slint::Weak<impl slint::ComponentHandle + 'static>,
+) -> slint::Timer {
+    use slint::ComponentHandle as _;
+    use slint::LogicalSize;
+    use std::time::{Duration, Instant};
+    const WINDOW_AFTER_CHANGE: Duration = Duration::from_millis(1500);
+
+    struct Last {
+        scale: f32,
+        size: LogicalSize,
+        maximized: bool,
+        changed_at: Option<(Instant, LogicalSize)>,
+    }
+    let mut last: Option<Last> = None;
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, Duration::from_millis(150), move || {
+        let Some(c) = window.upgrade() else { return };
+        let win = c.window();
+        let scale = win.scale_factor();
+        let size = win.size().to_logical(scale);
+        let maximized = win.is_maximized();
+        let Some(l) = last.as_mut() else {
+            last = Some(Last { scale, size, maximized, changed_at: None });
+            return;
+        };
+        if scale != l.scale && !l.maximized {
+            // Remember the size from before the change and put it back.
+            l.changed_at = Some((Instant::now(), l.size));
+            if maximized {
+                win.set_maximized(false);
+            }
+            win.set_size(l.size);
+        } else if let Some((at, before)) = l.changed_at {
+            if at.elapsed() > WINDOW_AFTER_CHANGE {
+                l.changed_at = None;
+            } else if maximized && !l.maximized {
+                win.set_maximized(false);
+                win.set_size(before);
+            }
+        }
+        l.scale = scale;
+        l.size = win.size().to_logical(scale);
+        l.maximized = win.is_maximized();
+    });
+    timer
+}
+
 /// How often the Home window looks for a newer release while it stays open.
 const UPDATE_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 
@@ -102,6 +156,11 @@ fn open_link(url: &str) {
 }
 
 fn run_home() -> Result<(), slint::PlatformError> {
+    // Only one Home window: a second start brings the open one forward and closes.
+    #[cfg(windows)]
+    if !single::claim() {
+        return Ok(());
+    }
     // Starts RustDesk's status loop (talks to the in-process server over IPC).
     crate::ui_interface::start_option_status_sync();
 
@@ -166,6 +225,10 @@ fn run_home() -> Result<(), slint::PlatformError> {
 
     #[cfg(windows)]
     install_ui::wire(&window);
+    let _size_guard = keep_size_on_scale_change(window.as_weak());
+    // Mark the window once it is on screen, so a second start can find it.
+    #[cfg(windows)]
+    slint::Timer::single_shot(std::time::Duration::from_millis(500), single::mark);
 
     // Poll the engine once a second, like the Sciter/Flutter screens do.
     let weak = window.as_weak();
