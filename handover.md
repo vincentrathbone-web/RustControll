@@ -33,7 +33,14 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 4. **File transfer and session extras: done** (delete, rename, multi-select, screen switching; clipboard tested on a second PC).
 5. **Website: live** at https://rust.controll.co.za (2 Dec 2026; see "Website" below).
 6. **Pilot** with one or two customers.
-7. **Windows tools (proposed 2 Dec 2026, waiting for the user's choices):** a Tools tab in the client window where the customer can see everything. The admin uses it through the remote screen. It runs checks and fixes and shows a live log. The idea comes from `D:\VS Code\Massgrave\mas-toolkit` (egui; runner and detect code can be reused). Only legitimate tools go in: licence status, the PC's own firmware key, the customer's own key, Office install with Microsoft's ODT, and repair and network checks. HWID, Ohook, KMS and TSforge activation (MAS) are out: they get round Microsoft licensing.
+7. **Windows tools (user's choices 2 Dec 2026, don't re-ask):**
+   - **What it is:** a "Tools" button in the client window opens a slide-out pane on the right with a vertical list of tools and scripts. The customer sees everything; the admin uses it through the remote screen. The connection protocol does not change.
+   - **First tool groups:** licence status and keys (firmware key, customer's own key), repair checks (SFC, DISM, disk, Windows Update reset, error events), network fixes, Office install (Microsoft ODT) and edition change with the customer's own key.
+   - **Out of scope:** HWID, Ohook, KMS and TSforge activation (MAS). They get round Microsoft licensing. The idea and its reusable runner/detect code come from `D:\VS Code\Massgrave\mas-toolkit`.
+   - **Dynamic:** the user keeps the tools in a new private repo. A publish step signs the tool list and scripts with the update key and puts them on the website (`rust.controll.co.za/tools/`). New tools need no new app release.
+   - **Pane is a web page:** an embedded WebView2 page (the user's choice, an exception to "Slint only" for this pane).
+   - **Safety rule:** the page can only ask the app to run a tool by its id. The app downloads the script and signature, checks the signature, shows the customer what will run, and asks Windows for admin rights (UAC, the customer clicks Yes).
+   - **Next:** a clickable HTML mock-up of the pane for the user to review, then build.
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
 ## To-do list (2 Dec 2026; tick here and in the roadmap)
