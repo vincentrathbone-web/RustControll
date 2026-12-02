@@ -41,7 +41,7 @@ There are two apps, built from this one repo:
 - ✅ Double-click a tile to connect. The session window shows the live remote screen.
 - ✅ Session toolbar: Chat (with unread count), Files, Reconnect, Restart (asks first), Ctrl+Alt+Del, Disconnect.
 - ✅ **Sessions always start with the customer's sound off.**
-- ✅ Two-pane file transfer: this PC and the customer's PC, send and get files or folders, new folder, progress, cancel, and "Replace this file?" with "Do this for all".
+- ✅ Two-pane file transfer: this PC and the customer's PC, send and get files or folders, new folder, **rename and delete** on both sides (asks first; folders with everything inside), progress, cancel, and "Replace this file?" with "Do this for all".
 - ✅ Device details page: wallpaper, Windows version, brand, model, computer name, user, client version, session history with notes, month summary.
 - ✅ CSV export for invoicing: by customer and period (this month, last month, this year, all time). Opens cleanly in Excel.
 - ✅ About box with version, update check, credits and source link.
@@ -57,11 +57,12 @@ There are two apps, built from this one repo:
 - ❌ Mouse and keyboard control, wheel direction and Ctrl+letter shortcuts (testing on one PC would type into this PC itself).
 - ❌ Restart the customer's PC (would restart this PC).
 - ❌ "Open the folder" after a CSV export, and Remove device.
+- ❌ The Windows Apps list showing our version and publisher (the service fixes it when it starts; needs an install test).
 - ❌ Updating an **installed** copy (it goes through the installer with an admin prompt; needs a new release to test).
 
 ### Not built yet
 
-- ❌ Delete, rename and multi-select in file transfer. Multi-monitor switching. Clipboard work.
+- ❌ Multi-select in file transfer. Multi-monitor switching. Clipboard work.
 - ❌ Public website host and a pilot with real customers.
 - Later (version 2): unattended access (only if the customer turns it on) and a "Request help" button.
 

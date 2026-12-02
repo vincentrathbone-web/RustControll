@@ -122,12 +122,20 @@ struct Job {
     id: i32,
     name: String,
     download: bool,
-    folder: bool, // a "New folder" job
+    folder: bool, // a one-step job: new folder, rename, delete a file
+    delete: Option<Delete>,
     n: usize,
     total: u64,
     done: u64,
     finished: bool,
     status: String,
+}
+
+/// Deleting a folder: first its files one by one, then the empty folders.
+struct Delete {
+    path: String,
+    remote: bool,
+    removing_dir: bool,
 }
 
 #[derive(Default)]
@@ -189,7 +197,13 @@ fn show_jobs(w: &AdminFiles) {
             .map(|j| JobRow {
                 id: j.id,
                 name: j.name.clone().into(),
-                direction: if j.download { "To this PC" } else { "To customer" }.into(),
+                direction: match (j.folder || j.delete.is_some(), j.download) {
+                    (false, true) => "To this PC",
+                    (false, false) => "To customer",
+                    (true, true) => "This PC",
+                    (true, false) => "Customer’s PC",
+                }
+                .into(),
                 progress: if j.finished && j.status == "Done" {
                     1.0
                 } else if j.total > 0 {
@@ -247,6 +261,7 @@ fn start_transfer(w: &AdminFiles, download: bool) {
             name,
             download,
             folder: false,
+            delete: None,
             n: 0,
             total: 0,
             done: 0,
@@ -275,12 +290,96 @@ fn finish_job(w: &AdminFiles, id: i32, status: String) {
     show_jobs(w);
 }
 
+/// Starts a one-step job (new folder, rename, delete) and shows it in the list.
+fn start_action(w: &AdminFiles, name: String, remote: bool, delete: Option<Delete>) -> i32 {
+    let id = fs::get_next_job_id();
+    FT.with(|ft| {
+        ft.borrow_mut().jobs.push(Job {
+            id,
+            name,
+            // An action on the customer's PC refreshes their pane, like an upload.
+            download: !remote,
+            folder: delete.is_none(),
+            delete,
+            n: 0,
+            total: 0,
+            done: 0,
+            finished: false,
+            status: "Waiting".into(),
+        })
+    });
+    show_jobs(w);
+    id
+}
+
+/// The selected row of one side: (full path, name, is a folder). Not for drives.
+fn selected_item(side: i32, idx: i32) -> Option<(String, String, bool)> {
+    FT.with(|ft| {
+        let ft = ft.borrow();
+        let (list, dir, sep) = if side == 1 {
+            (&ft.remote, &ft.remote_path, ft.remote_sep)
+        } else {
+            (&ft.local, &ft.local_path, "\\")
+        };
+        let e = list.get(usize::try_from(idx).ok()?)?;
+        if e.entry_type.enum_value() == Ok(FileType::DirDrive) || dir.is_empty() || dir == "/" {
+            return None;
+        }
+        Some((join(dir, &e.name, sep), e.name.clone(), is_dir(e)))
+    })
+}
+
+/// A file of a folder delete is done; after the last one, remove the empty folders.
+/// Returns false when `id` is not a folder delete.
+fn delete_step(w: &AdminFiles, id: i32, file_num: i32) -> bool {
+    let next = FT.with(|ft| {
+        let ft = ft.borrow();
+        let j = ft.jobs.iter().find(|j| j.id == id)?;
+        let d = j.delete.as_ref()?;
+        Some(if d.removing_dir {
+            Some(true)
+        } else if j.n == 0 || file_num < 0 || file_num as usize + 1 >= j.n {
+            Some(false)
+        } else {
+            None
+        })
+    });
+    match next {
+        None => false,
+        Some(Some(true)) => {
+            finish_job(w, id, "Done".into());
+            true
+        }
+        Some(Some(false)) => {
+            remove_empty_dirs(w, id);
+            true
+        }
+        Some(None) => true,
+    }
+}
+
+fn remove_empty_dirs(w: &AdminFiles, id: i32) {
+    let target = FT.with(|ft| {
+        let mut ft = ft.borrow_mut();
+        let d = ft.jobs.iter_mut().find(|j| j.id == id)?.delete.as_mut()?;
+        d.removing_dir = true;
+        Some((d.path.clone(), d.remote))
+    });
+    let Some((path, remote)) = target else { return };
+    with_session(|s| s.remove_dir(id, path, remote));
+    if !remote {
+        // This PC's folders are removed at once, with no answer from the engine.
+        finish_job(w, id, "Done".into());
+    }
+}
+
 // ---------- Engine events ----------
 
 #[derive(Default)]
 struct Shared {
     window: Option<slint::Weak<AdminFiles>>,
     session_log: Option<String>,
+    insecure_prompt: bool,
 }
 
 #[derive(Clone, Default)]
@@ -299,10 +398,12 @@ impl FilesHandler {
     }
 
     fn status(&self, title: String, text: String, retry: bool) {
+        let insecure = self.shared.lock().unwrap().insecure_prompt;
         self.ui(move |w| {
             w.set_status_title(title.into());
             w.set_status_text(text.into());
             w.set_show_retry(retry);
+            w.set_retry_text(if insecure { "Continue anyway" } else { "Try again" }.into());
         });
     }
 
@@ -369,6 +470,9 @@ impl InvokeUiSession for FilesHandler {
 
     fn job_done(&self, id: i32, file_num: i32) {
         self.ui(move |w| {
+            if delete_step(&w, id, file_num) {
+                return;
+            }
             let done = FT.with(|ft| {
                 let ft = ft.borrow();
                 ft.jobs
@@ -399,12 +503,27 @@ impl InvokeUiSession for FilesHandler {
         self.ui(move |w| {
             if id > 0 {
                 // The file list of a transfer job: lets us show its progress.
-                FT.with(|ft| {
-                    if let Some(j) = ft.borrow_mut().jobs.iter_mut().find(|j| j.id == id) {
-                        j.n = entries.len();
-                        j.total = entries.iter().map(|e| e.size).sum();
-                    }
+                let first = FT.with(|ft| {
+                    let mut ft = ft.borrow_mut();
+                    let j = ft.jobs.iter_mut().find(|j| j.id == id)?;
+                    j.n = entries.len();
+                    j.total = entries.iter().map(|e| e.size).sum();
+                    let d = j.delete.as_ref()?;
+                    Some((d.path.clone(), d.remote, entries.first().map(|e| e.name.clone())))
                 });
+                if let Some((path, remote, first)) = first {
+                    // The file list of a folder to delete: start with its first file.
+                    match first {
+                        Some(name) => {
+                            let sep = if remote { FT.with(|ft| ft.borrow().remote_sep) } else { "\\" };
+                            with_session(|s| {
+                                s.set_no_confirm(id);
+                                s.remove_file(id, join(&path, &name, sep), 0, remote);
+                            });
+                        }
+                        None => remove_empty_dirs(&w, id),
+                    }
+                }
                 show_jobs(&w);
                 return;
             }
@@ -478,7 +597,10 @@ impl InvokeUiSession for FilesHandler {
                 crate::client::translate(text.to_owned()),
             ),
         };
-        let retry = (retry || msgtype.contains("error")) && msgtype != "wait-remote-accept-nook";
+        let insecure = msgtype.contains("insecure-connection");
+        self.shared.lock().unwrap().insecure_prompt = insecure;
+        let retry =
+            (retry || insecure || msgtype.contains("error")) && msgtype != "wait-remote-accept-nook";
         self.status(title, text, retry);
     }
 
@@ -633,23 +755,38 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
                 join(&ft.local_path, name.trim(), "\\")
             }
         });
-        let id = fs::get_next_job_id();
-        FT.with(|ft| {
-            ft.borrow_mut().jobs.push(Job {
-                id,
-                name: format!("New folder {}", name.trim()),
-                // A remote folder refreshes the customer's pane, like an upload.
-                download: !remote,
-                folder: true,
-                n: 0,
-                total: 0,
-                done: 0,
-                finished: false,
-                status: "Waiting".into(),
-            })
-        });
+        let id = start_action(&w, format!("New folder {}", name.trim()), remote, None);
         with_session(|s| s.create_dir(id, path, remote));
-        show_jobs(&w);
+    });
+
+    let weak = w.as_weak();
+    w.on_rename_selected(move |side, new_name| {
+        let Some(w) = weak.upgrade() else { return };
+        let idx = if side == 1 { w.get_remote_selected() } else { w.get_local_selected() };
+        let new_name = new_name.trim().to_owned();
+        let Some((path, name, _)) = selected_item(side, idx) else { return };
+        if new_name.is_empty() || new_name.contains(['\\', '/']) {
+            return;
+        }
+        let remote = side == 1;
+        let id = start_action(&w, format!("Rename {name} to {new_name}"), remote, None);
+        with_session(|s| s.rename_file(id, path, new_name, remote));
+    });
+
+    let weak = w.as_weak();
+    w.on_delete_selected(move |side| {
+        let Some(w) = weak.upgrade() else { return };
+        let idx = if side == 1 { w.get_remote_selected() } else { w.get_local_selected() };
+        let Some((path, name, folder)) = selected_item(side, idx) else { return };
+        let remote = side == 1;
+        if folder {
+            let d = Delete { path: path.clone(), remote, removing_dir: false };
+            let id = start_action(&w, format!("Delete {name}"), remote, Some(d));
+            with_session(|s| s.remove_dir_all(id, path, remote, true));
+        } else {
+            let id = start_action(&w, format!("Delete {name}"), remote, None);
+            with_session(|s| s.remove_file(id, path, 0, remote));
+        }
     });
 
     let h = handler.clone();
@@ -660,8 +797,15 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
     });
     let h = handler.clone();
     w.on_retry(move || {
+        let insecure = std::mem::take(&mut h.shared.lock().unwrap().insecure_prompt);
         h.status("Connecting…".into(), "".into(), false);
-        with_session(|s| s.reconnect(false));
+        with_session(|s| {
+            if insecure {
+                s.continue_insecure_connection(true);
+            } else {
+                s.reconnect(false);
+            }
+        });
     });
 
     let result = w.run();

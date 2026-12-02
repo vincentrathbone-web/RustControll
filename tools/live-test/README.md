@@ -9,7 +9,8 @@ Tests the real client and admin apps against our server, with no second PC.
 4. In the admin's Devices window, add the client's ID (once), then double-click its tile.
 5. A new `RustControll.exe --cm` process opens the client's Accept window. Click Accept; the admin's session window shows the screen.
    - `capwin.ps1 -ProcId <pid> -Out x.png` captures **only that window** (PrintWindow), never the rest of the screen.
-   - `uia.ps1 -ProcId <pid> -List` lists its controls. `uia.ps1 -ProcId <pid> -Name Accept` clicks one, using Windows UI Automation (Slint exposes its accessibility tree). `-Value` types into a text box; `-Nth` picks the 2nd, 3rd, … control with the same name.
+   - `uia.ps1 -ProcId <pid> -List` lists its controls. `uia.ps1 -ProcId <pid> -Name Accept` clicks one, using Windows UI Automation (Slint exposes its accessibility tree). `-Value` types into a text box; `-Nth` picks the 2nd, 3rd, … control with the same name. In the Files window a row's plain action selects it, and `-Expand` opens a folder row.
+   - Files window alone: close every admin window, start the client, wait about 20 s, then run `RustControllAdmin.exe --file-transfer <id>` (otherwise the admin answers its own call). Test in a throw-away folder such as `D:\Tools\ft-test`.
 6. The session may ask "Insecure connection… Continue anyway?" on one PC (the shared ID makes the server's stored key mismatch). That should not happen on real customer PCs.
 
 Notes:

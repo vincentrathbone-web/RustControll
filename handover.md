@@ -32,6 +32,30 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 6. **Pilot** with one or two customers.
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
+## To-do list (2 Dec 2026; tick here and in the roadmap)
+
+Can be done on this PC:
+- [ ] Apps list: show our version (not 1.5.3) and publisher "Controll IT Services" after install. *Written: the service fixes the Apps entry when it starts (`fix_apps_entry` in `install.rs`); needs an install test.*
+- [x] File transfer: delete and rename on both sides (2 Dec 2026, live-tested on one PC: rename, delete a file, a folder with subfolders and an empty folder, on this PC and the customer's PC). Rename and Delete buttons, a "can't be undone" check; folders are deleted file by file, then the empty folders.
+- [x] Fixed: the Files window had no "Continue anyway" for the "Insecure connection" question, so it could never connect when that question came up.
+- [x] File rows are now proper list items for screen readers and UI Automation: the plain action selects (like a click), "expand" opens a folder (like a double-click). `tools/live-test/uia.ps1 -Expand` uses it.
+- [ ] File transfer: multi-select.
+- [ ] Switch between the customer's monitors.
+- [ ] Copy and paste between the two PCs.
+- [ ] First branded release (bump `VERSION`, Full build, sign, publish on GitHub; needs the user's OK to publish).
+- [ ] Test: update an installed copy (`--rc-update`) with that release.
+- [ ] Test: "Open the folder" after a CSV export, and Remove device.
+
+Needs a second PC or VM:
+- [ ] Test: mouse and keyboard, wheel direction, Ctrl+letter shortcuts.
+- [ ] Test: Restart the customer's PC.
+- [ ] Test: a full session between two real PCs.
+
+Needs the user:
+- [ ] Website: choose a host and put `website/` live.
+- [ ] Pilot with one or two customers.
+- [ ] Accent colour choice (Cupertino blue or brand purple).
+
 ## Key decisions (do not re-ask)
 
 - **Admin app**
@@ -333,7 +357,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 - **Known limits:** the Apps list shows version 1.5.3 and publisher "RustControll" (RustDesk's installer uses its own version); uninstall leaves `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\SoftwareSASGeneration=1` (RustDesk never removes it); the service's log is under `C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustControll\log\` (admin to read).
 - **Lessons:** in PowerShell, built-in aliases beat functions with the same name (`R` = Invoke-History), so use Verb-Noun names; a `try {}` block can't be piped; check a script's syntax before running it elevated. On one PC, answer "Insecure connection… Continue anyway?" within 30 s, or the service drops the login.
 - **Build profile** `release-fast` in `Cargo.toml` (thin LTO, 16 codegen units): about 6–8 min per build after the first (client 54.7 MB, admin 57.5 MB). Full `--release` (about 14 min, 48.1 MB) stays for customer releases.
-- **Next:** test `--rc-update` with the first branded release (plan item 3).
+- **Next:** test `--rc-update` with the first branded release (plan item 3). Also check the Apps list then shows our version and "Controll IT Services".
 - **Clean-up after the tests (user approved):** the installed copy was uninstalled (the empty `C:\Program Files\RustControll` folder is left; it needs admin to delete) and the `SoftwareSASGeneration` policy was removed. Old copies `D:\Tools\msix-test`, `rc-client\RustControll-fast.exe` and `rc-admin2\rustdesk.exe` were deleted. `--uninstall` exits with code 1 because RustDesk's uninstaller ends its own process; that is normal.
 - Defender exclusions (user approved): `D:\VS Code\RustControll\target`, `D:\Dev\toolshed\cargo\registry` and `...\git`.
 - Disk clean-up (2 Dec 2026, user approved): deleted `target\release`, vcpkg `downloads`/`buildtrees`/`packages` (kept `installed`), and the old test copies `rc-update-test`, `rc-admin`, `msix-test`, `sciter`, `rc-client\rustdesk.exe`. D: went from 6.6 to 24.7 GB free. Still large: `tools\slint-snapshot\target` (7.3 GB, kept by choice) and the shared `D:\Dev\toolshed` (left alone by choice). The next Full release build starts from scratch.

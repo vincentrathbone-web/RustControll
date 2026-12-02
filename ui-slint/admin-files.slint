@@ -47,6 +47,8 @@ component Pane inherits Card {
     callback refresh();
     callback open(int);
     callback new-folder();
+    callback rename-item();
+    callback delete-item();
 
     VerticalLayout {
         padding: 10px;
@@ -55,6 +57,8 @@ component Pane inherits Card {
             spacing: 6px;
             Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
             Rectangle { }
+            SmallButton { text: "Rename"; enabled: root.selected >= 0; clicked => { if (root.selected >= 0) { root.rename-item(); } } }
+            SmallButton { text: "Delete"; enabled: root.selected >= 0; clicked => { if (root.selected >= 0) { root.delete-item(); } } }
             SmallButton { text: "New folder"; clicked => { root.new-folder(); } }
             SmallButton { text: "Refresh"; clicked => { root.refresh(); } }
         }
@@ -92,7 +96,15 @@ component Pane inherits Card {
                     background: i == root.selected ? #dbe9fb : (row-ta.has-hover ? #f5f5f7 : transparent);
                     accessible-role: list-item;
                     accessible-label: r.name;
-                    accessible-action-default => { root.selected = i; root.open(i); }
+                    accessible-item-selectable: true;
+                    accessible-item-selected: i == root.selected;
+                    accessible-item-index: i;
+                    accessible-item-count: root.rows.length;
+                    accessible-expandable: r.is-dir;
+                    accessible-expanded: false;
+                    // Like a mouse click: select. "Expand" opens a folder, like a double-click.
+                    accessible-action-default => { root.selected = i; }
+                    accessible-action-expand => { root.selected = i; root.open(i); }
                     row-ta := TouchArea {
                         clicked => { root.selected = i; }
                         double-clicked => { root.selected = i; root.open(i); }
@@ -136,6 +148,7 @@ export component AdminFiles inherits Window {
     in property <string> status-title: "Connecting…";
     in property <string> status-text: "";
     in property <bool> show-retry: false;
+    in property <string> retry-text: "Try again";
 
     // "Replace this file?" question from the engine.
     in-out property <bool> show-replace: false;
@@ -147,6 +160,14 @@ export component AdminFiles inherits Window {
     in-out property <bool> show-new-folder: false;
     in-out property <int> new-folder-side: 0;
     in-out property <string> new-folder-name: "";
+
+    // Rename and Delete dialogs: side 0 = this PC, 1 = customer; the selected row's name.
+    in-out property <bool> show-rename: false;
+    in-out property <bool> show-delete: false;
+    in-out property <int> item-side: 0;
+    in-out property <string> item-name: "";
+    in-out property <bool> item-is-dir: false;
+    in-out property <string> rename-to: "";
 
     callback local-go(string);
     callback local-up();
@@ -161,6 +182,8 @@ export component AdminFiles inherits Window {
     callback cancel-job(int);
     callback replace-answer(bool, bool);   // replace?, for all?
     callback create-folder(int, string);
+    callback rename-selected(int, string);   // side, new name
+    callback delete-selected(int);           // side
     callback close-window();
     callback retry();
 
@@ -197,6 +220,14 @@ export component AdminFiles inherits Window {
                 refresh => { root.local-refresh(); }
                 open(i) => { root.local-open(i); }
                 new-folder => { root.new-folder-side = 0; root.new-folder-name = ""; root.show-new-folder = true; }
+                rename-item => {
+                    root.item-side = 0; root.item-name = root.local-rows[root.local-selected].name;
+                    root.rename-to = root.item-name; root.show-rename = true;
+                }
+                delete-item => {
+                    root.item-side = 0; root.item-name = root.local-rows[root.local-selected].name;
+                    root.item-is-dir = root.local-rows[root.local-selected].is-dir; root.show-delete = true;
+                }
             }
             VerticalLayout {
                 alignment: center;
@@ -216,6 +247,14 @@ export component AdminFiles inherits Window {
                 refresh => { root.remote-refresh(); }
                 open(i) => { root.remote-open(i); }
                 new-folder => { root.new-folder-side = 1; root.new-folder-name = ""; root.show-new-folder = true; }
+                rename-item => {
+                    root.item-side = 1; root.item-name = root.remote-rows[root.remote-selected].name;
+                    root.rename-to = root.item-name; root.show-rename = true;
+                }
+                delete-item => {
+                    root.item-side = 1; root.item-name = root.remote-rows[root.remote-selected].name;
+                    root.item-is-dir = root.remote-rows[root.remote-selected].is-dir; root.show-delete = true;
+                }
             }
         }
 
@@ -308,6 +347,71 @@ export component AdminFiles inherits Window {
         }
     }
 
+    // ---------- Rename ----------
+    if root.show-rename: Rectangle {
+        background: #00000066;
+        TouchArea { }
+        Rectangle {
+            width: 400px;
+            height: rn.preferred-height;
+            border-radius: 14px;
+            background: Theme.card;
+            rn := VerticalLayout {
+                padding: 24px;
+                spacing: 10px;
+                Text { text: "Rename " + root.item-name; font-size: 17px; font-weight: 700; color: Theme.text; overflow: elide; }
+                LineEdit {
+                    text <=> root.rename-to;
+                    placeholder-text: "New name";
+                    accessible-label: "New name";
+                    accepted(t) => { if (t != "" && t != root.item-name) { root.show-rename = false; root.rename-selected(root.item-side, t); } }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    BigButton { width: 110px; text: "Cancel"; clicked => { root.show-rename = false; } }
+                    BigButton {
+                        width: 110px; text: "Rename"; primary: true;
+                        clicked => { if (root.rename-to != "" && root.rename-to != root.item-name) { root.show-rename = false; root.rename-selected(root.item-side, root.rename-to); } }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Delete ----------
+    if root.show-delete: Rectangle {
+        background: #00000066;
+        TouchArea { }
+        Rectangle {
+            width: 420px;
+            height: dl.preferred-height;
+            border-radius: 14px;
+            background: Theme.card;
+            dl := VerticalLayout {
+                padding: 24px;
+                spacing: 10px;
+                Text {
+                    text: (root.item-is-dir ? "Delete this folder?" : "Delete this file?");
+                    font-size: 18px; font-weight: 700; color: Theme.text; horizontal-alignment: center;
+                }
+                Text { text: root.item-name; font-size: 13px; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; }
+                Text {
+                    text: (root.item-side == 0 ? "From this PC. " : "From the customer's PC. ")
+                        + (root.item-is-dir ? "Everything inside it is deleted too. " : "")
+                        + "It does not go to the Recycle Bin, so it can't be undone.";
+                    font-size: 13px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: center;
+                    BigButton { width: 120px; text: "Cancel"; clicked => { root.show-delete = false; } }
+                    BigButton { width: 120px; text: "Delete"; primary: true; clicked => { root.show-delete = false; root.delete-selected(root.item-side); } }
+                }
+            }
+        }
+    }
+
     // ---------- Message panel ----------
     if root.status-title != "": Rectangle {
         background: #00000066;
@@ -326,7 +430,7 @@ export component AdminFiles inherits Window {
                     spacing: 10px;
                     alignment: center;
                     padding-top: 6px;
-                    if root.show-retry: BigButton { width: 120px; text: "Try again"; primary: true; clicked => { root.retry(); } }
+                    if root.show-retry: BigButton { width: 150px; text: root.retry-text; primary: true; clicked => { root.retry(); } }
                     BigButton { width: 120px; text: root.show-retry ? "Close" : "Cancel"; clicked => { root.close-window(); } }
                 }
             }

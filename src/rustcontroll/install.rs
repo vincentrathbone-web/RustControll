@@ -62,6 +62,14 @@ pub fn can_install() -> bool {
 /// Handles `--silent-install` and `--rc-update`. `None` means carry on normally.
 pub fn stage(args: &[String]) -> Option<ExitCode> {
     let first = args.first()?.as_str();
+    if first == "--service" {
+        if is_installed_copy() {
+            if let Err(e) = fix_apps_entry() {
+                log::warn!("Could not update the Apps list entry: {e}");
+            }
+        }
+        return None;
+    }
     if first != SILENT_INSTALL && first != UPDATE {
         return None;
     }
@@ -111,6 +119,41 @@ fn install_staged(exe: &[u8], rest: &[String]) -> ResultType<bool> {
         .args(rest)
         .status()?;
     Ok(status.success())
+}
+
+/// RustDesk's installer writes its own version (1.5.3) and the app name as publisher into the
+/// Windows Apps list. The installer ends every RustControll.exe before it could be fixed there,
+/// so the service (which runs as SYSTEM after each install and update) puts ours in.
+fn fix_apps_entry() -> ResultType<()> {
+    use winreg::{enums::*, RegKey};
+    let path = format!(
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{}",
+        crate::common::get_app_name()
+    );
+    let key = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey_with_flags(path, KEY_QUERY_VALUE | KEY_SET_VALUE)?;
+    let version = super::VERSION;
+    let shown: String = key.get_value("DisplayVersion").unwrap_or_default();
+    let publisher: String = key.get_value("Publisher").unwrap_or_default();
+    if shown == version && publisher == PUBLISHER {
+        return Ok(());
+    }
+    key.set_value("DisplayVersion", &version)?;
+    key.set_value("Version", &version)?;
+    key.set_value("Publisher", &PUBLISHER)?;
+    let (major, minor, build) = version_parts(version);
+    key.set_value("VersionMajor", &major)?;
+    key.set_value("VersionMinor", &minor)?;
+    key.set_value("VersionBuild", &build)?;
+    Ok(())
+}
+
+const PUBLISHER: &str = "Controll IT Services";
+
+fn version_parts(version: &str) -> (u32, u32, u32) {
+    let mut parts = version.split('.').map(|p| p.parse().unwrap_or(0));
+    let mut next = || parts.next().unwrap_or(0);
+    (next(), next(), next())
 }
 
 fn remove_on_reboot(path: &Path) -> ResultType<()> {
@@ -200,6 +243,13 @@ mod tests {
         assert!(stage(&[]).is_none());
         assert!(stage(&["--server".to_owned()]).is_none());
         assert!(stage(&["--uninstall".to_owned()]).is_none());
+    }
+
+    #[test]
+    fn splits_the_version_for_the_apps_list() {
+        assert_eq!(version_parts("0.5.2"), (0, 5, 2));
+        assert_eq!(version_parts("1.0"), (1, 0, 0));
+        assert_eq!(version_parts("x"), (0, 0, 0));
     }
 
     #[test]
