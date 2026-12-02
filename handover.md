@@ -19,15 +19,17 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 - **Release:** v0.5.2 "RustControll 0.5.2" is the first branded release and GitHub's Latest (2 Dec 2026): `RustControll.exe`, `RustControllAdmin.exe`, `RustControll-0.5.2.msix`, `update.json`, `update.json.sig`. Files in `D:Toolsc-release-0.5.2signed`. The v0.5.1 test release and its tag were deleted (user's choice).
 - **Unit tests:** 27 pass (2 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
 - **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding. **Packaging (2 Dec 2026):** Install on this PC (service), a session through the service, wallpaper under SYSTEM, uninstall, the unsigned MSIX.
-- **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, export "Open the folder", Remove device, updating an **installed** copy (`--rc-update`, needs a new release). Nothing has been tested between two real PCs yet.
-- **Not built:** file delete/rename/multi-select, multi-monitor switching, clipboard work, pilot. v2: unattended access, "Request help".
+- **Also tested live (2 Dec 2026):** file delete, rename and multi-select; switching the customer's screens; export "Open the folder"; Remove device; updating an **installed** copy (0.5.1 to 0.5.2).
+- **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, copy and paste between PCs (works in the engine; one-PC log check only). Nothing has been tested between two real PCs yet.
+- **Not done yet:** pilot. v2: unattended access, "Request help".
+- **Website:** live at https://rust.controll.co.za (the GitHub repo's website link points there since 2 Dec 2026).
 
 ## Plan (next steps, in order)
 
 1. **Second-PC test** (a second PC or VM): mouse, keyboard, wheel, Ctrl+letter shortcuts, Restart, and a real two-PC session. Also try "Open the folder" and Remove device.
 2. **Packaging: done and live-tested (see "Packaging" below).** Left: test updating an installed copy with the next release. User's choices (2 Dec 2026, don't re-ask): built-in installer exe **and** an unsigned side-loadable MSIX (no MSI); installed client runs as a Windows service; names `RustControll.exe` and `RustControllAdmin.exe`.
 3. **First branded release: done** (v0.5.2, 2 Dec 2026).
-4. **File transfer and session extras:** delete, rename, multi-select; multi-monitor switching; clipboard.
+4. **File transfer and session extras: done** (delete, rename, multi-select, screen switching; clipboard needs only the second-PC test).
 5. **Website: live** at https://rust.controll.co.za (2 Dec 2026; see "Website" below).
 6. **Pilot** with one or two customers.
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
@@ -383,6 +385,7 @@ Needs the user:
 - ✅ New `CLAUDE.md`: points to this file and `AGENTS.md` (upstream, left unchanged) and lists our own rules.
 - ✅ `tools/live-test/README.md` now describes the real admin app and the admin-first start order.
 - ✅ Roadmap corrected and republished (version 18): icons ticked, exe name split out; Restart split from Reconnect (not live-tested); monitors, copy and paste, and a first branded release added as open tasks.
+- ✅ GitHub repo website link changed to https://rust.controll.co.za (2 Dec 2026, after the site went live).
 - ✅ GitHub repo description is now "RustControll: remote support by Controll IT Services (fork of RustDesk)" and the website link is https://controll.co.za (2 Dec 2026).
 - ✅ Server setup details (IP address, hosting panel, firewall) were removed from this file and from its git history (2 Dec 2026). The old commits were rewritten and force-pushed, and tag v0.5.1 moved to its rewritten commit. The removed notes are saved privately at `D:\Tools\rc-server-notes.md`. GitHub may still serve the old commits by their exact old IDs until it cleans them up.
 

@@ -13,6 +13,7 @@ There are two apps, built from this one repo:
 
 - Roadmap (targets and % done): https://claude.ai/artifact/3xtGhfDc6Z5qmuYfVP44Uq (source: [docs/roadmap.html](docs/roadmap.html))
 - Handover log between sessions and agents: [handover.md](handover.md)
+- Website (download and customer help guide): https://rust.controll.co.za (source: [website/](website/))
 - Releases: https://github.com/vincentrathbone-web/RustControll/releases
 - Screens: [docs/screens/](docs/screens/)
 
@@ -61,7 +62,7 @@ There are two apps, built from this one repo:
 
 ### Not built yet
 
-- ❌ Public website host and a pilot with real customers.
+- ❌ A pilot with real customers.
 - Later (version 2): unattended access (only if the customer turns it on) and a "Request help" button.
 
 ## Build
@@ -103,7 +104,7 @@ res/brand/                   logos; tools/make-icons.ps1 makes the exe and tray 
 tools/release-sign/          signs a release (update.json + .sig)
 tools/make-msix.ps1          makes the unsigned MSIX
 tools/live-test/             one-PC live test helpers
-website/                     download page, help guide and help.pdf
+website/                     public website (Astro): download, help guide, privacy, help.pdf
 prototype/                   the earlier TypeScript prototype (fake engine, browser tests)
 ```
 
