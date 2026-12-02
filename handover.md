@@ -67,11 +67,11 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
        - `REBOOT`
      - **Display:** `show_command_line` false = status card, true = live terminal. Strip `\0` from output (sfc and dism print UTF-16).
      - **Reference code:** `engine/src/run.rs` (runner and UAC log-follow) and `studio/app.js` `ingest()` (line parsing).
-   - **Bundle:** signed with the update key and verified against `UPDATE_PUB_KEY`; it is in `website/public/tools/` (`website/.gitattributes` keeps its bytes exact). **Not deployed yet**; deploy needs the user's OK (`cd website`, then `npm run deploy`).
+   - **Bundle:** signed with the update key and verified against `UPDATE_PUB_KEY`; it is in `website/public/tools/` (`website/.gitattributes` keeps its bytes exact). **Live since 2 Dec 2026** at https://rust.controll.co.za/tools/ (the user said yes to the deploy). The bundle downloaded from the live site verifies. Republish: studio "Sign and publish" (or `rctools build`), then `cd website`, then `npm run deploy`.
    - **Tested:**
-     - On this PC: Check licence status, Check disk health, Test the connection, Show recent errors (live, from the studio too).
+     - On this PC: Check licence status, Check disk health, Test the connection, Show recent errors (live, from the studio too), and Clear the DNS cache through the UAC path (the user clicked Yes, output streamed, exit 0).
      - Safety: a wrong key or a changed script is rejected; the studio API refuses calls without its token or with a foreign Host.
-   - **Not tested:** the UAC path, and every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, edition change).
+   - **Not tested:** every tool that changes the PC (activation, SFC, DISM, Windows Update reset, network reset, Office install, edition change).
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
 ## To-do list (2 Dec 2026; tick here and in the roadmap)
