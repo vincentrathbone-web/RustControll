@@ -1,7 +1,7 @@
 # RustControll website
 
 The public site for RustControll, built with [Astro](https://astro.build) as plain static files.
-It will be hosted on **Cloudflare Pages** at **https://rust.controll.co.za** (not live yet).
+It is live at **https://rust.controll.co.za**, hosted by Cloudflare as static files ("Pages, now part of Workers": a Worker named `rustcontroll` with static assets only, on the Cloudflare account that also holds the `controll.co.za` zone).
 
 Design: "bold dark tech" (concept C, picked 2 Dec 2026): night ground, purple and sun-yellow from the
 shield logo, Space Grotesk headings and Inter text (self-hosted through `@fontsource`, so no Google
@@ -15,6 +15,7 @@ requests). A light version follows the visitor's system setting.
 | `/download/` | `src/pages/download.astro` | Download button, SmartScreen warning steps, other files (MSIX, admin app) |
 | `/help/` | `src/pages/help.astro` | The customer guide (same steps as the app's "How does this work?"), screenshot guide, questions |
 | `/privacy/` | `src/pages/privacy.astro` | Privacy and how it works, what the support desk keeps |
+| `/404` | `src/pages/404.astro` | Page not found |
 | `/help.pdf` | `public/help.pdf` | The help page printed to A4 (two pages) |
 
 Shared parts are in `src/components/` (`Route`, `Steps`, `ScreenGuide`, `CallUs`, `Shield`) and
@@ -49,12 +50,16 @@ Remake the PDF after changing the help page (uses headless Edge):
 npm run build; npm run pdf; npm run build
 ```
 
-## Deploy (only after the user says go)
+## Deploy
 
 ```powershell
-npx wrangler login
-npm run deploy     # astro build + wrangler pages deploy dist --project-name rustcontroll
+npx wrangler login   # once, if not signed in
+npm run deploy       # astro build + wrangler deploy
 ```
 
-Then add `rust.controll.co.za` as a custom domain on the Pages project. The `controll.co.za` DNS is not
-on Cloudflare yet; the user asked for it to be added there. GitHub Actions stay off: deploys are by hand.
+`wrangler.jsonc` holds the settings: static assets from `dist/`, the `404` page, and the custom domain
+`rust.controll.co.za` (Cloudflare made its DNS record and certificate). The workers.dev address is off.
+GitHub Actions stay off: deploys are by hand from this PC.
+
+After a new GitHub release nothing needs redeploying: the version and sizes update in the browser.
+Redeploy only when the pages change (and remake the PDF if the help page changed).
