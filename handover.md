@@ -61,12 +61,12 @@ Quirks found by the user (2 Dec 2026, second-PC test; also in the roadmap as R6)
 - [ ] 2. Client: starting it again sometimes opens a second copy instead of switching to the open window.
 - [x] 3. (Done 2 Dec 2026: a banner card at the top says "Installed on this PC", "Portable mode (not installed)", "Portable copy (also installed on this PC)" or "App package", with an Install button when it can be installed.) Client: the Install link is easy to miss. Show at the top whether it is installed or portable, and offer Install when it is not installed.
 - [x] 4. (Done 2 Dec 2026: the same banner shows "Version x · up to date" or "Version y is ready to install" with an Update button; it checks at start and every 6 hours.) Client: customers can't tell if they have the latest version. Show an in-app Update button when it is out of date.
-- [ ] 5. Admin session: the customer's mouse pointer is not shown when they move it.
+- [ ] 5. (Built 2 Dec 2026, needs the second-PC test: the session draws the customer's pointer from `set_cursor_data` / `set_cursor_id` / `set_cursor_position`, hides our own pointer over the picture and moves the drawn one with ours; skipped when the customer's PC paints the pointer into the picture.) Admin session: the customer's mouse pointer is not shown when they move it.
 - [x] 6. (Done 2 Dec 2026.) Client: customers think the check code is required. Show "(optional)" next to the check code title.
 - [x] 7. (Done 2 Dec 2026: the email opens a new email, the website opens in the browser; only mailto: and https: links are allowed.) Client: the email address under Need help? is not a link.
 - [x] 8. (Done 2 Dec 2026: icons in `ui-slint/icons/`, drawn from the Lucide set (ISC); `IconButton` in `theme.slint`; `can-send-id` turns WhatsApp and email on later.) Client: Your ID card gets icon-only buttons: copy (icon instead of the Copy text), WhatsApp and email. WhatsApp and email stay greyed out until the next phase.
-- [ ] 9. Admin: Ctrl+Alt+Del is greyed out when the customer's app is not installed (no admin rights).
-- [ ] 10. Admin session: most Windows shortcuts act on this PC instead of going to the customer's PC.
+- [ ] 9. (Built 2 Dec 2026, needs the second-PC test with a portable customer copy: reads `is_installed` from the peer's platform additions; one-PC check showed it on for an installed copy.) Admin: Ctrl+Alt+Del is greyed out when the customer's app is not installed (no admin rights).
+- [ ] 10. (Built 2 Dec 2026, needs the second-PC test: `grab` in `src/slint_ui/session.rs` runs RustDesk's rdev keyboard hook while the remote screen has focus and our window is in front, and sends keys with `keyboard::client::process_event_with_session`; presses are swallowed here, releases pass through; Caps/Num Lock stay local; the old key path is the fallback if the hook fails. One-PC check: session connects, no hook errors in the log.) Admin session: most Windows shortcuts act on this PC instead of going to the customer's PC.
 
 Needs the user:
 - [x] Website: choose a host (Cloudflare Pages, rust.controll.co.za) and build the new site (2 Dec 2026).

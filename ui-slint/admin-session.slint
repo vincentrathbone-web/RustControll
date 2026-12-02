@@ -12,18 +12,21 @@ component ToolButton inherits Rectangle {
     in property <bool> danger: false;
     in property <bool> selected: false;
     in property <string> label: text;
+    in property <bool> enabled: true;
     callback clicked();
     height: 30px;
     width: max(30px, t.preferred-width + 24px);
     border-radius: 7px;
+    opacity: enabled ? 1 : 0.4;
     background: danger ? (ta.pressed ? #d62f26 : Theme.red)
         : selected ? Theme.bubble-me
         : (ta.pressed ? #4a4a4f : (ta.has-hover ? #3a3a3e : #2c2c2e));
     accessible-role: button;
     accessible-label: label;
-    accessible-action-default => { clicked(); }
+    accessible-enabled: enabled;
+    accessible-action-default => { if enabled { clicked(); } }
     t := Text { text: root.text; color: white; font-size: 13px; font-weight: 500; }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
 export component AdminSession inherits Window {
@@ -49,6 +52,19 @@ export component AdminSession inherits Window {
     // The customer's screens: buttons 1..n show when there is more than one.
     in property <int> screen-count: 1;
     in property <int> current-screen: 0;
+    // False when the customer's app runs without installing: Ctrl+Alt+Del needs the service.
+    in property <bool> remote-installed: true;
+    // The customer's mouse pointer, drawn over the picture (remote-screen pixels).
+    in property <image> cursor-image;
+    in property <bool> cursor-visible: false;
+    in property <int> cursor-hot-x: 0;
+    in property <int> cursor-hot-y: 0;
+    in property <int> cursor-w: 0;
+    in property <int> cursor-h: 0;
+    in-out property <int> cursor-x: 0;
+    in-out property <int> cursor-y: 0;
+    // The remote screen has keyboard focus (Windows shortcuts then go to the customer).
+    callback screen-focus(bool);
 
     // kind: 0 move, 1 down, 2 up (RustDesk's MOUSE_TYPE_*). buttons: 1 left, 2 right, 4 middle.
     // x / y are in remote-screen pixels.
@@ -107,7 +123,12 @@ export component AdminSession inherits Window {
                 VerticalLayout { alignment: center; ToolButton { text: "Files"; clicked => { root.open-files(); } } }
                 VerticalLayout { alignment: center; ToolButton { text: "Reconnect"; clicked => { root.reconnect(); } } }
                 VerticalLayout { alignment: center; ToolButton { text: "Restart"; clicked => { root.show-restart = true; } } }
-                VerticalLayout { alignment: center; ToolButton { text: "Ctrl+Alt+Del"; clicked => { root.ctrl-alt-del(); fs.focus(); } } }
+                VerticalLayout { alignment: center; ToolButton {
+                    text: "Ctrl+Alt+Del";
+                    enabled: root.remote-installed;
+                    label: root.remote-installed ? "Ctrl+Alt+Del" : "Ctrl+Alt+Del (the customer's app must be installed)";
+                    clicked => { root.ctrl-alt-del(); fs.focus(); }
+                } }
                 VerticalLayout { alignment: center; ToolButton { text: "Disconnect"; danger: true; clicked => { root.disconnect(); } } }
             }
         }
@@ -136,6 +157,7 @@ export component AdminSession inherits Window {
             }
 
             fs := FocusScope {
+                changed has-focus => { root.screen-focus(self.has-focus); }
                 key-pressed(e) => {
                     root.key(e.text, true, e.modifiers.alt, e.modifiers.control, e.modifiers.shift, e.modifiers.meta);
                     accept
@@ -148,8 +170,10 @@ export component AdminSession inherits Window {
                     // Remote-screen pixel under the pointer.
                     property <int> rx: max(0, min(root.remote-w - 1, round((self.mouse-x - area.img-x) / 1px / area.sc)));
                     property <int> ry: max(0, min(root.remote-h - 1, round((self.mouse-y - area.img-y) / 1px / area.sc)));
-                    changed mouse-x => { if (self.has-hover) { root.mouse(0, 0, self.rx, self.ry); } }
-                    changed mouse-y => { if (self.has-hover) { root.mouse(0, 0, self.rx, self.ry); } }
+                    // Over the picture our own pointer hides and the customer's pointer follows ours.
+                    mouse-cursor: root.cursor-visible ? MouseCursor.none : MouseCursor.default;
+                    changed mouse-x => { if (self.has-hover) { root.mouse(0, 0, self.rx, self.ry); root.cursor-x = self.rx; root.cursor-y = self.ry; } }
+                    changed mouse-y => { if (self.has-hover) { root.mouse(0, 0, self.rx, self.ry); root.cursor-x = self.rx; root.cursor-y = self.ry; } }
                     pointer-event(e) => {
                         if (e.kind == PointerEventKind.down) {
                             fs.focus();
@@ -166,6 +190,16 @@ export component AdminSession inherits Window {
                         accept
                     }
                 }
+            }
+
+            // ---------- The customer's mouse pointer ----------
+            if root.cursor-visible && root.status-title == "": Image {
+                x: area.img-x + (root.cursor-x - root.cursor-hot-x) * area.sc * 1px;
+                y: area.img-y + (root.cursor-y - root.cursor-hot-y) * area.sc * 1px;
+                width: root.cursor-w * area.sc * 1px;
+                height: root.cursor-h * area.sc * 1px;
+                source: root.cursor-image;
+                image-fit: fill;
             }
 
             // ---------- Message panel ----------

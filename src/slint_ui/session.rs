@@ -10,9 +10,12 @@ use crate::{
 use base::message_proto::*;
 use hbb_common::{log, rendezvous_proto::ConnType};
 use slint::{ComponentHandle, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
-use std::sync::{
-    atomic::{AtomicBool, AtomicUsize, Ordering},
-    Arc, Mutex, RwLock,
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, Mutex, RwLock,
+    },
 };
 
 /// RustDesk key name for a Slint key event text, or None to skip it (modifier keys travel as flags).
@@ -112,6 +115,92 @@ struct Shared {
     // Top-left corner of the screen shown, on the customer's whole desktop. The remote moves
     // the mouse to desktop positions, so this is added to every move.
     origin: (i32, i32),
+    // The customer's pointer shapes, by the id their PC gives each one.
+    cursors: HashMap<u64, Cursor>,
+    // The customer's PC paints its pointer into the picture itself: don't draw a second one.
+    cursor_embedded: bool,
+}
+
+/// One pointer shape from the customer's PC (RGBA pixels and the click point).
+#[derive(Clone)]
+struct Cursor {
+    hot: (i32, i32),
+    pixels: SharedPixelBuffer<Rgba8Pixel>,
+}
+
+/// True unless the customer's PC says its app is not installed (Ctrl+Alt+Del needs the
+/// installed service). Older or other PCs that don't say keep the button on.
+fn remote_installed(platform_additions: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(platform_additions)
+        .ok()
+        .and_then(|v| v.get("is_installed").and_then(|b| b.as_bool()))
+        .unwrap_or(true)
+}
+
+/// Sends Windows shortcuts (Win key, Alt+Tab, Alt+F4, ...) to the customer while the remote
+/// screen has focus. Windows handles those keys before a window sees them, so a keyboard hook
+/// (RustDesk's rdev grab) catches them first. Ctrl+Alt+Del can't be caught: use the button.
+#[cfg(windows)]
+mod grab {
+    use super::*;
+
+    /// The remote screen (not the chat box) has keyboard focus.
+    pub static SCREEN_FOCUSED: AtomicBool = AtomicBool::new(false);
+    /// The hook is running, so the window's own key events are skipped (no double keys).
+    pub static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+    /// The window in front belongs to this process (one session window per process).
+    fn our_window_in_front() -> bool {
+        use winapi::um::winuser::{GetForegroundWindow, GetWindowThreadProcessId};
+        unsafe {
+            let h = GetForegroundWindow();
+            if h.is_null() {
+                return false;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(h, &mut pid);
+            pid == std::process::id()
+        }
+    }
+
+    pub fn start(session: Session<SlintSessionHandler>) {
+        // Hook the keyboard only, not the mouse.
+        std::env::set_var("KEYBOARD_ONLY", "y");
+        std::thread::spawn(move || {
+            let session_id = hbb_common::SessionID::default();
+            let func = move |event: rdev::Event| -> Option<rdev::Event> {
+                let (key, is_press) = match event.event_type {
+                    rdev::EventType::KeyPress(k) => (k, true),
+                    rdev::EventType::KeyRelease(k) => (k, false),
+                    _ => return Some(event),
+                };
+                if !SCREEN_FOCUSED.load(Ordering::SeqCst) || !our_window_in_front() {
+                    return Some(event);
+                }
+                // Lock keys stay with this PC, like RustDesk does.
+                if key == rdev::Key::CapsLock || key == rdev::Key::NumLock {
+                    return Some(event);
+                }
+                let mode = session.get_keyboard_mode();
+                crate::keyboard::client::process_event_with_session(
+                    &mode, &event, None, &session, session_id,
+                );
+                // Swallow presses so this PC doesn't act on them; let releases through so
+                // this PC never thinks a key is stuck.
+                if is_press {
+                    None
+                } else {
+                    Some(event)
+                }
+            };
+            ACTIVE.store(true, Ordering::SeqCst);
+            rdev::set_event_popup(false);
+            if let Err(e) = rdev::grab(func) {
+                ACTIVE.store(false, Ordering::SeqCst);
+                log::error!("Keyboard hook failed, shortcuts stay on this PC: {e:?}");
+            }
+        });
+    }
 }
 
 #[derive(Clone, Default)]
@@ -140,6 +229,20 @@ impl SlintSessionHandler {
         });
     }
 
+    fn show_cursor(&self, c: Cursor) {
+        if self.shared.lock().unwrap().cursor_embedded {
+            return;
+        }
+        self.ui(move |w| {
+            w.set_cursor_w(c.pixels.width() as i32);
+            w.set_cursor_h(c.pixels.height() as i32);
+            w.set_cursor_hot_x(c.hot.0);
+            w.set_cursor_hot_y(c.hot.1);
+            w.set_cursor_image(slint::Image::from_rgba8(c.pixels));
+            w.set_cursor_visible(true);
+        });
+    }
+
     fn end_log(&self) {
         if let Some(sid) = self.shared.lock().unwrap().session_log.take() {
             let mut store = Store::load(Store::default_path());
@@ -151,15 +254,45 @@ impl SlintSessionHandler {
 }
 
 impl InvokeUiSession for SlintSessionHandler {
-    fn set_cursor_data(&self, _cd: CursorData) {}
-    fn set_cursor_id(&self, _id: String) {}
-    fn set_cursor_position(&self, _cp: CursorPosition) {}
+    fn set_cursor_data(&self, cd: CursorData) {
+        let (w, h) = (cd.width.max(0) as usize, cd.height.max(0) as usize);
+        let Some(pixels) = to_pixel_buffer(&cd.colors, w, h) else { return };
+        let cursor = Cursor { hot: (cd.hotx, cd.hoty), pixels };
+        self.shared.lock().unwrap().cursors.insert(cd.id, cursor.clone());
+        // New shape data means the customer's PC shows that shape now.
+        self.show_cursor(cursor);
+    }
 
-    fn set_display(&self, x: i32, y: i32, w: i32, h: i32, _cursor_embedded: bool, _scale: f64) {
-        self.shared.lock().unwrap().origin = (x, y);
+    fn set_cursor_id(&self, id: String) {
+        let Ok(id) = id.parse::<u64>() else { return };
+        let cursor = self.shared.lock().unwrap().cursors.get(&id).cloned();
+        if let Some(c) = cursor {
+            self.show_cursor(c);
+        }
+    }
+
+    fn set_cursor_position(&self, cp: CursorPosition) {
+        // Desktop position to a pixel on the screen shown.
+        let (ox, oy) = self.shared.lock().unwrap().origin;
+        let (x, y) = (cp.x - ox, cp.y - oy);
+        self.ui(move |w| {
+            w.set_cursor_x(x);
+            w.set_cursor_y(y);
+        });
+    }
+
+    fn set_display(&self, x: i32, y: i32, w: i32, h: i32, cursor_embedded: bool, _scale: f64) {
+        {
+            let mut s = self.shared.lock().unwrap();
+            s.origin = (x, y);
+            s.cursor_embedded = cursor_embedded;
+        }
         self.ui(move |win| {
             win.set_remote_w(w);
             win.set_remote_h(h);
+            if cursor_embedded {
+                win.set_cursor_visible(false);
+            }
         });
     }
 
@@ -173,7 +306,9 @@ impl InvokeUiSession for SlintSessionHandler {
         record_peer(&id, pi, &mut self.shared.lock().unwrap().session_log);
         let name = pi.hostname.clone();
         let (screens, current) = (pi.displays.len() as i32, pi.current_display);
+        let installed = remote_installed(&pi.platform_additions);
         self.ui(move |w| {
+            w.set_remote_installed(installed);
             w.set_screen_count(screens.max(1));
             w.set_current_screen(current);
             w.set_peer_name(name.into());
@@ -186,7 +321,10 @@ impl InvokeUiSession for SlintSessionHandler {
         let screens = (displays.len() as i32).max(1);
         self.ui(move |w| w.set_screen_count(screens));
     }
-    fn set_platform_additions(&self, _data: &str) {}
+    fn set_platform_additions(&self, data: &str) {
+        let installed = remote_installed(data);
+        self.ui(move |w| w.set_remote_installed(installed));
+    }
     fn on_connected(&self, _conn_type: ConnType) {}
     fn update_privacy_mode(&self) {}
 
@@ -385,8 +523,19 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
         }
     });
 
+    #[cfg(windows)]
+    {
+        grab::start(session.clone());
+        window.on_screen_focus(|f| grab::SCREEN_FOCUSED.store(f, Ordering::SeqCst));
+    }
+
     let s = session.clone();
     window.on_key(move |text, down, alt, ctrl, shift, meta| {
+        // The keyboard hook sends keys while it runs; this path is the fallback.
+        #[cfg(windows)]
+        if grab::ACTIVE.load(Ordering::SeqCst) {
+            return;
+        }
         if let Some(name) = key_name(&text, ctrl) {
             s.input_key(&name, down, false, alt, ctrl, shift, meta);
         }
@@ -455,7 +604,15 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{key_name, to_pixel_buffer};
+    use super::{key_name, to_pixel_buffer, remote_installed};
+
+    #[test]
+    fn reads_whether_the_customer_app_is_installed() {
+        assert!(remote_installed(r#"{"is_installed":true}"#));
+        assert!(!remote_installed(r#"{"is_installed":false,"os":"Windows 11"}"#));
+        assert!(remote_installed(r#"{"os":"Windows 11"}"#));
+        assert!(remote_installed(""));
+    }
 
     #[test]
     fn maps_keys_to_rustdesk_names() {
