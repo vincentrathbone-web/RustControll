@@ -1,0 +1,55 @@
+---
+// Real screenshots of the customer app with numbered markers: where to look and what to read out.
+// Marker positions are percentages of each 420 x 640 screenshot.
+const home = [
+  { n: 1, x: 62, y: 24, t: 'Your ID', d: 'Read these 9 digits to us on the phone. They stay the same every time.' },
+  { n: 2, x: 62, y: 40, t: 'Check code', d: 'Only if we ask. It lets you check you\'re talking to us. It doesn\'t unlock anything.' },
+  { n: 3, x: 62, y: 69, t: 'Our phone and email', d: 'Call or email us from here if you need help.' },
+];
+const accept = [
+  { n: 4, x: 9, y: 16, t: 'Check the name', d: 'It should be someone from Controll IT Services that you just spoke to.' },
+  { n: 5, x: 70, y: 41, t: 'Choose what we may do', d: 'Switch off mouse and keyboard, files or copy and paste if you like.' },
+  { n: 6, x: 72, y: 86, t: 'Press Accept', d: 'Only now can we see your screen. Press Deny if you didn\'t call us.' },
+];
+---
+<div class="guide">
+  <figure>
+    <div class="shot">
+      <img src="/screens/home.png" width="420" height="640" alt="The RustControll window: Your ID with a 9-digit number, the check code, and Controll IT Services' phone and email." loading="lazy">
+      {home.map((m) => <span class="pin" style={`left:${m.x}%;top:${m.y}%`} aria-hidden="true">{m.n}</span>)}
+    </div>
+    <figcaption>
+      <b>When you open RustControll</b>
+      <ol>{home.map((m) => <li value={m.n}><span><strong>{m.t}.</strong> {m.d}</span></li>)}</ol>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="shot">
+      <img src="/screens/accept.png" width="420" height="640" alt="The window that asks before anyone connects: the person's name, switches for mouse and keyboard, files, and copy and paste, and the Deny and Accept buttons." loading="lazy">
+      {accept.map((m) => <span class="pin" style={`left:${m.x}%;top:${m.y}%`} aria-hidden="true">{m.n}</span>)}
+    </div>
+    <figcaption>
+      <b>When we connect</b>
+      <ol>{accept.map((m) => <li value={m.n}><span><strong>{m.t}.</strong> {m.d}</span></li>)}</ol>
+    </figcaption>
+  </figure>
+</div>
+<p class="safety">There is no password. We'll only ever ask for your ID, and sometimes the check code. Never give anyone your Windows password or bank details.</p>
+<p class="small">The ID, code and name in these pictures are examples. Yours will be different.</p>
+
+<style>
+  .guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  figure { margin: 0; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 20px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .shot { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .pin { position: absolute; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 50%; background: var(--yellow); color: var(--on-yellow); font: 700 16px/30px "Space Grotesk", sans-serif; text-align: center; box-shadow: 0 0 0 3px #110f1d, 0 2px 8px #0006; }
+  figcaption b { display: block; font: 700 19px "Space Grotesk", sans-serif; margin-bottom: 10px; }
+  ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; color: var(--muted); font-size: 15.5px; }
+  li::before { content: attr(value); width: 26px; height: 26px; border-radius: 50%; background: var(--yellow); color: var(--on-yellow); font: 700 14px/26px "Space Grotesk", sans-serif; text-align: center; }
+  li strong { color: var(--ink); }
+  .safety { margin-top: 20px; }
+  @media (max-width: 1100px) { .guide { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) { figure { grid-template-columns: minmax(0, 1fr); } .shot { max-width: 340px; } }
+  @media print { .guide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; break-inside: avoid; } figure { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 10px; padding: 8px; } li { font-size: 9pt; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; } figcaption b { font-size: 11pt; } .safety { margin-top: 8px; } .pin { width: 20px; height: 20px; font-size: 11px; line-height: 20px; box-shadow: 0 0 0 2px #110f1d; } }
+</style>

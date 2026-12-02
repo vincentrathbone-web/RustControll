@@ -20,7 +20,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 - **Unit tests:** 27 pass (2 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
 - **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding. **Packaging (2 Dec 2026):** Install on this PC (service), a session through the service, wallpaper under SYSTEM, uninstall, the unsigned MSIX.
 - **Built but not live-tested:** mouse and keyboard, wheel direction, Ctrl+letter shortcuts, Restart, export "Open the folder", Remove device, updating an **installed** copy (`--rc-update`, needs a new release). Nothing has been tested between two real PCs yet.
-- **Not built:** file delete/rename/multi-select, multi-monitor switching, clipboard work, website host, pilot. v2: unattended access, "Request help".
+- **Not built:** file delete/rename/multi-select, multi-monitor switching, clipboard work, website go-live, pilot. v2: unattended access, "Request help".
 
 ## Plan (next steps, in order)
 
@@ -28,7 +28,7 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 2. **Packaging: done and live-tested (see "Packaging" below).** Left: test updating an installed copy with the next release. User's choices (2 Dec 2026, don't re-ask): built-in installer exe **and** an unsigned side-loadable MSIX (no MSI); installed client runs as a Windows service; names `RustControll.exe` and `RustControllAdmin.exe`.
 3. **First branded release: done** (v0.5.2, 2 Dec 2026).
 4. **File transfer and session extras:** delete, rename, multi-select; multi-monitor switching; clipboard.
-5. **Website:** choose a host and put `website/` live.
+5. **Website:** new Astro site built in `website/` (see "Website (2 Dec 2026)" below). Left: deploy to Cloudflare Pages and point rust.controll.co.za at it, after the user says go.
 6. **Pilot** with one or two customers.
 - Open choices for the user: accent colour (still Cupertino blue; the brand is purple), and GitHub Actions (paused, "Not now").
 
@@ -52,7 +52,8 @@ Needs a second PC or VM:
 - [ ] Test: a full session between two real PCs, including copy and paste both ways.
 
 Needs the user:
-- [ ] Website: choose a host and put `website/` live.
+- [x] Website: choose a host (Cloudflare Pages, rust.controll.co.za) and build the new site (2 Dec 2026).
+- [ ] Website: go live (deploy, move controll.co.za DNS to Cloudflare as the user asked, add the custom domain). Needs the user's go-ahead.
 - [ ] Pilot with one or two customers.
 - [ ] Accent colour choice (Cupertino blue or brand purple).
 
@@ -74,7 +75,7 @@ Needs the user:
   - Asks for Accept on every connection, with switches for mouse/keyboard, files and clipboard.
   - Connected view has chat and a Disconnect button.
 - **R5 decisions (1 Dec 2026)**
-  - Customer help guide in three places: inside the client app, as a PDF, and on a website where the final product will be hosted (hosting place still to be chosen).
+  - Customer help guide in three places: inside the client app, as a PDF, and on a website where the final product will be hosted (Cloudflare Pages at rust.controll.co.za, chosen 2 Dec 2026).
   - Updates: manual releases. The user uploads builds to GitHub Releases by hand; the apps check for a newer release and update only after asking. Releases are checked with our own Ed25519 key (not a paid certificate).
   - No code signing certificate: ship unsigned (SmartScreen warns on first run).
 - **Later (v2):** unattended access (customer opt-in) and a "Request help" button.
@@ -316,7 +317,7 @@ Needs the user:
 - ✅ **Own version number:** `crate::rustcontroll::VERSION` = "0.5.0" at first, now "0.5.1". Both apps show it, and the update check compares against it. RustDesk's own `crate::VERSION` (1.5.3) is untouched.
 - ✅ **Admin About box:** opened from "· About" in the status bar. Shows the version, the update status with Check for updates / Update now, the AGPL credits with the source link, and the Slint notice. A "· Version X is ready" link appears in the status bar when a newer release exists.
 - ✅ **Client help:** a "How does this work?" link opens a 5-step help panel. When a newer release exists, an update card appears above it with an Update button.
-- ✅ **Website** (`website/`): `index.html` (download page linking to the latest GitHub release), `help.html` (the customer guide), and `help.pdf` (the same page printed to one A4 page by headless Edge; the command is in `website/README.md`). The placeholders were filled in later (see Branding).
+- ✅ **Website** (`website/`, first version, replaced by the Astro site on 2 Dec 2026): `index.html` (download page linking to the latest GitHub release), `help.html` (the customer guide), and `help.pdf` (the same page printed to one A4 page by headless Edge; the command is in `website/README.md`). The placeholders were filled in later (see Branding).
 - ✅ **Update check** (`src/rustcontroll/update.rs`, UI glue `src/slint_ui/updates.rs`):
   - Reads `api.github.com/repos/vincentrathbone-web/RustControll/releases/latest`.
   - Needs `update.json` plus `update.json.sig` (Ed25519) in the release, checked against `UPDATE_PUB_KEY`. A newer version shows the offer; nothing installs without a click.
@@ -347,6 +348,16 @@ Needs the user:
   - ⚠️ The root `.gitignore` ignores all `*png` and `*svg` (an upstream rule). New brand or website images need `git add -f`.
   - The Controll company logo (`res/brand/logo.png`) is no longer shown in the apps. It stays in the repo as the company asset.
 - ℹ️ The app accent colour is still the Cupertino blue. The brand is purple, so this could be changed later if wanted.
+
+### Website (2 Dec 2026, built, not live)
+
+- **User's choices (don't re-ask):** Astro, hosted on Cloudflare Pages at **rust.controll.co.za**. Design "bold dark tech" (concept C of three: A brand purple https://claude.ai/artifact/1n2Ke6VqzbcqV96ReYDPTS, B clean Apple https://claude.ai/artifact/Cz9seN4qEk2aZoLwx9z9xU, C dark https://claude.ai/artifact/FpK9XxR6UDccYGstbGSkAy). Show the admin app only as a small link at the bottom. `controll.co.za` DNS is not on Cloudflare yet; the user asked for it to be added there at go-live.
+- **Built:** `website/` is now an Astro project (the old `index.html`, `help.html`, `style.css` are gone). Pages: Home (route picture: your PC, Accept, Controll's server, support desk), Download (SmartScreen steps, MSIX and admin app), Help (5 steps, screenshot guide, questions), Privacy (what we can do, what the support desk keeps). Details in `website/README.md`.
+- **Always the latest version (user's ask):** download links use `releases/latest/download/<file>`; the version and sizes come from the GitHub API at build time and again in the visitor's browser, so a new release shows without a rebuild.
+- **Screenshot guide (user's ask):** the real Home and Accept screenshots with numbered markers 1–6 (ID, check code, contact, name, switches, Accept), plus "There is no password: we only ask for your ID and sometimes the check code".
+- `help.pdf` is remade from the new help page (`npm run build; npm run pdf; npm run build`); it is two A4 pages now.
+- Checked in the browser pane: desktop, phone width (375 px, no sideways scroll), dark and light.
+- **Left:** user approval of the preview, then deploy (`npm run deploy` in `website/`, needs `wrangler login`), DNS and the custom domain. The Home screenshot still shows the old footer "RustControll 1.4.4"; retake it from the 0.5.2 app some time.
 
 ### Packaging (2 Dec 2026, done and live-tested on one PC)
 

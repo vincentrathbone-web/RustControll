@@ -1,0 +1,17 @@
+{
+  "name": "rustcontroll-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "pdf": "node tools/make-pdf.mjs",
+    "deploy": "astro build && wrangler pages deploy dist --project-name rustcontroll --branch main"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/space-grotesk": "^5.3.0",
+    "astro": "^7.4.14"
+  }
+}

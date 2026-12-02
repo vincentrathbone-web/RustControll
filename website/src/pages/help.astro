@@ -1,0 +1,47 @@
+---
+// The customer help guide. help.pdf is this page printed to one A4 page (npm run pdf).
+import Base from '../layouts/Base.astro';
+import Steps from '../components/Steps.astro';
+import ScreenGuide from '../components/ScreenGuide.astro';
+import CallUs from '../components/CallUs.astro';
+---
+<Base title="How it works" page="help" description="How to get help from Controll IT Services with RustControll, in five steps.">
+  <div class="in page-head">
+    <h1>Getting help from Controll IT Services</h1>
+    <p class="lead">We can fix most computer problems from our office, while you watch. It takes five steps.</p>
+    <p class="noprint" style="margin-top:18px"><a class="btn ghost" href="/help.pdf">Print this guide (PDF)</a></p>
+  </div>
+
+  <section class="in">
+    <Steps />
+    <p class="safety">Nobody can see your screen unless you press Accept. Never accept a connection from someone you didn't call.</p>
+  </section>
+
+  <section class="in tight" id="where">
+    <h2>Where to look</h2>
+    <p class="sub">What you'll see on your screen, and what to read out to us.</p>
+    <ScreenGuide />
+  </section>
+
+  <section class="in tight">
+    <h2>Good to know</h2>
+    <div class="qa">
+      <div><h3>Your sound stays off</h3><p>Every session starts with your PC's sound off, so we can't hear it. We don't record your screen.</p></div>
+      <div><h3>You choose what we can do</h3><p>Before you press Accept, and during the session, you can switch off mouse and keyboard, files or clipboard.</p></div>
+      <div><h3>Gone when it ends</h3><p>When the session ends we're out. To let us in again you have to press Accept again.</p></div>
+      <div><h3>Only takes calls</h3><p>RustControll can't be used to look at anyone else's computer.</p></div>
+    </div>
+  </section>
+
+  <section class="in tight noprint">
+    <h2>Questions</h2>
+    <div class="qa">
+      <div><h3>Where do I find my ID?</h3><p>Open RustControll. The 9-digit number under YOUR ID is what we need. It stays the same each time.</p></div>
+      <div><h3>What's the check code for?</h3><p>It's a short code we can read back to you, so you know you're talking to us. It doesn't unlock anything.</p></div>
+      <div><h3>Windows says "Windows protected your PC"</h3><p>The app isn't signed with a paid certificate. Click More info, then Run anyway. <a href="/download/">More about this</a>.</p></div>
+      <div><h3>The app says a new version is ready</h3><p>Click Update if you'd like it now. It only updates after you click, and checks our signature first.</p></div>
+    </div>
+  </section>
+
+  <CallUs />
+</Base>

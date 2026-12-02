@@ -1,0 +1,11 @@
+---
+// The five customer steps: the same as the client's "How does this work?" panel.
+import { company } from '../data.js';
+---
+<ol class="steps">
+  <li><b>Open RustControll</b><span>Double-click the shield icon on your desktop. If you don't have it yet, <a href="/download/">download it here</a>.</span></li>
+  <li><b>Call us</b><span>Phone {company.short} on <a href={company.phoneHref}>{company.phone}</a>, or email <a href={`mailto:${company.email}`}>{company.email}</a>.</span></li>
+  <li><b>Read out your ID</b><span>It's the 9-digit number under YOUR ID. We may also ask for the check code, so you know it's really us.</span></li>
+  <li><b>Press Accept</b><span>A window asks if you want to let us in. Check that the name is right, then press Accept. You can switch off mouse and keyboard, files or clipboard first if you like.</span></li>
+  <li><b>Watch or chat, and end any time</b><span>While we help, a small window shows we're connected, and you can chat with us there. Press Disconnect, or just close the app, to end the session.</span></li>
+</ol>

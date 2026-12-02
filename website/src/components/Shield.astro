@@ -1,0 +1,14 @@
+---
+// The RustControll shield (res/brand/app-icon.svg), inline so it needs no extra request.
+const { label } = Astro.props;
+---
+<svg viewBox="0 0 256 256" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+  <path d="M128 14 C150 30 180 40 214 42 V120 C214 180 178 220 128 244 C78 220 42 180 42 120 V42 C76 40 106 30 128 14 Z" fill="#6F64C6" stroke="#5B4FB5" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="74" y="70" width="108" height="74" rx="7" fill="none" stroke="#fff" stroke-width="10"/>
+  <rect x="120" y="144" width="16" height="14" fill="#fff"/>
+  <path d="M98 162H158" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+  <rect x="94" y="86" width="68" height="44" rx="3" fill="none" stroke="#fff" stroke-width="6"/>
+  <path d="M94 98H162" stroke="#fff" stroke-width="5"/>
+  <circle cx="140" cy="92" r="2.6" fill="#fff"/><circle cx="148" cy="92" r="2.6" fill="#fff"/><circle cx="156" cy="92" r="2.6" fill="#fff"/>
+  <path d="M120 176 L120 220 L131 208 L141 228 L150 224 L140 204 L156 203 Z" fill="#FFC83D" stroke="#FFC83D" stroke-width="3" stroke-linejoin="round"/>
+</svg>

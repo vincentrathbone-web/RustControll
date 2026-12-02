@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import Route from '../components/Route.astro';
+import Steps from '../components/Steps.astro';
+import ScreenGuide from '../components/ScreenGuide.astro';
+import CallUs from '../components/CallUs.astro';
+import { getRelease, download } from '../data.js';
+const release = await getRelease();
+---
+<Base description="RustControll is the opt-in remote support app from Controll IT Services. You press Accept on every connection, and your sound starts off.">
+  <div class="in">
+    <div class="top">
+      <div>
+        <h1>Remote support that can't start without you.</h1>
+        <p class="lead">Controll IT Services fixes your Windows PC from our desk while you watch. You open RustControll, read us your ID, and press Accept.</p>
+      </div>
+      <div class="panel get">
+        <a class="btn wide" href={download(release.client.name)}>Download for Windows</a>
+        <small>Version <span data-rc="version">{release.version}</span> · <span data-rc-size="client">{release.client.size}</span> · Windows 10 and 11 · no install needed. <a href="/download/">More about the download</a></small>
+      </div>
+    </div>
+    <Route />
+    <p class="cap">Every session follows this route. The gate stays shut until you press Accept, and your PC's sound starts off.</p>
+  </div>
+
+  <section class="in">
+    <div class="three">
+      <div><b>You press <em>Accept</em></b><p>Every connection, every time. Your ID alone gets nobody in.</p></div>
+      <div><b>Sound starts off</b><p>Sessions begin with your PC's sound off, so we can't hear it. We don't record your screen.</p></div>
+      <div><b>You choose the rights</b><p>Mouse and keyboard, files and clipboard each have their own switch.</p></div>
+    </div>
+  </section>
+
+  <section class="in tight">
+    <h2>How a session works</h2>
+    <p class="sub">Five steps. The same guide is inside the app and as a <a href="/help.pdf">one-page PDF</a> you can print.</p>
+    <Steps />
+  </section>
+
+  <section class="in tight">
+    <h2>Where to look</h2>
+    <p class="sub">What you'll see on your screen, and what to read out to us.</p>
+    <ScreenGuide />
+  </section>
+
+  <section class="in tight">
+    <div class="two">
+      <div class="panel">
+        <h3>Two apps, one job</h3>
+        <p class="muted">You run <b>RustControll.exe</b>. It can only take calls: it can't be used to look at anyone else's computer.</p>
+        <p class="muted" style="margin:0">Our support desk uses <b>RustControll Admin</b> to call your PC. It still can't get in until you press Accept.</p>
+      </div>
+      <div class="panel">
+        <h3>Private by design</h3>
+        <p class="muted">The connection is encrypted and runs through Controll's own server. Nothing is recorded, and when the session ends we're gone.</p>
+        <p style="margin:0"><a href="/privacy/">Read how RustControll handles your privacy</a></p>
+      </div>
+    </div>
+  </section>
+
+  <CallUs />
+</Base>

@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import CallUs from '../components/CallUs.astro';
+import { getRelease, download } from '../data.js';
+const release = await getRelease();
+---
+<Base title="Download" page="download" description={`Download RustControll ${release.version} for Windows 10 and 11.`}>
+  <div class="in page-head">
+    <h1>Download RustControll</h1>
+    <p class="lead">For customers of Controll IT Services. One file: run it, read us your ID, and press Accept.</p>
+  </div>
+
+  <section class="in">
+    <div class="two">
+      <div class="panel">
+        <h3>RustControll for Windows</h3>
+        <a class="btn wide" href={download(release.client.name)}>Download {release.client.name}</a>
+        <div class="kv">
+          <span>Version</span><b data-rc="version" style="font-weight:inherit">{release.version}</b>
+          <span>Size</span><b data-rc-size="client" style="font-weight:inherit">{release.client.size}</b>
+          <span>Works on</span>Windows 10 and 11
+          <span>Install</span>Not needed. Just run it.
+        </div>
+        <p class="small" style="margin:0">If you'd like it to start with Windows, open it and click "Install on this PC". That needs one Windows admin prompt.</p>
+      </div>
+      <div class="panel warn">
+        <h3>Windows may warn you the first time</h3>
+        <p class="muted">RustControll isn't signed with a paid certificate, so Windows SmartScreen may show "Windows protected your PC" when you first run it.</p>
+        <ol class="plain">
+          <li>Click <b>More info</b>.</li>
+          <li>Check that the app is <b>{release.client.name}</b>.</li>
+          <li>Click <b>Run anyway</b>.</li>
+        </ol>
+        <p class="small" style="margin:0">The code is open for anyone to check. Every update is checked with our own digital signature before it installs, and only after you click Update.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="in tight">
+    <h2>Other files</h2>
+    <p class="sub">Most people only need RustControll.exe. These are on the same <a href={release.page}>GitHub release page</a>.</p>
+    <ul class="files">
+      <li><a href={download(release.msix.name)} data-rc-link="msix">{release.msix.name}</a><span><span data-rc-size="msix">{release.msix.size}</span> · Windows app package. Unsigned, so it needs side-loading turned on.</span></li>
+      <li><a href={download(release.admin.name)}>{release.admin.name}</a><span><span data-rc-size="admin">{release.admin.size}</span> · for Controll support staff only. Customers don't need it.</span></li>
+    </ul>
+  </section>
+
+  <CallUs />
+</Base>

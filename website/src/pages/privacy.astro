@@ -1,0 +1,43 @@
+---
+import Base from '../layouts/Base.astro';
+import CallUs from '../components/CallUs.astro';
+import { company, repo } from '../data.js';
+---
+<Base title="Privacy and how it works" page="privacy" description="What RustControll can and can't do on your PC, and what Controll IT Services keeps.">
+  <div class="in page-head">
+    <h1>Privacy and how it works</h1>
+    <p class="lead">Plain answers about what happens on your PC during a session, and what we keep afterwards.</p>
+  </div>
+
+  <section class="in">
+    <h2>During a session</h2>
+    <div class="qa">
+      <div><h3>Who can connect?</h3><p>Only {company.short}, and only after you press Accept. Your ID alone lets nobody in. The app asks on every connection.</p></div>
+      <div><h3>What can you see and do?</h3><p>Your screen while the session is open. You decide if we can use the mouse and keyboard, send or fetch files, and share the clipboard. You can switch these off at any time.</p></div>
+      <div><h3>Can you hear my PC?</h3><p>No. Every session starts with your PC's sound off.</p></div>
+      <div><h3>Is it recorded?</h3><p>No. We don't record your screen or the session.</p></div>
+      <div><h3>How do I end it?</h3><p>Press Disconnect, or close the app. When it ends we're gone, and next time you press Accept again.</p></div>
+      <div><h3>Can someone else use it on me?</h3><p>RustControll connects only to our own server and support desk. Never accept a connection from someone you didn't call.</p></div>
+    </div>
+  </section>
+
+  <section class="in tight">
+    <h2>How it works</h2>
+    <div class="qa">
+      <div><h3>The connection</h3><p>It's encrypted, and runs through Controll's own server rather than a third-party service. When both PCs can, they talk directly.</p></div>
+      <div><h3>The two apps</h3><p>You run RustControll.exe, which can only take calls. Our support desk uses RustControll Admin to call your PC.</p></div>
+      <div><h3>Updates</h3><p>The app checks GitHub for a newer version. It tells you when one is ready and only updates after you click. Each update is checked against our own digital signature.</p></div>
+      <div><h3>Open source</h3><p>RustControll is built on RustDesk, an open-source remote desktop, under the AGPL v3 licence. Anyone can read the code on <a href={repo}>GitHub</a>.</p></div>
+    </div>
+  </section>
+
+  <section class="in tight">
+    <h2>What we keep</h2>
+    <div class="panel">
+      <p class="muted">So we know which PC is yours, our support desk keeps a short record on our own computer: your 9-digit ID, the PC's name, make and model, the Windows user name and version, a small copy of your desktop wallpaper (so we can spot your PC in our list), your company name, our notes, and the dates and length of past sessions. It isn't shared with anyone.</p>
+      <p class="muted" style="margin:0">Ask us at <a href={`mailto:${company.email}`}>{company.email}</a> if you'd like to see it or have it removed.</p>
+    </div>
+  </section>
+
+  <CallUs />
+</Base>

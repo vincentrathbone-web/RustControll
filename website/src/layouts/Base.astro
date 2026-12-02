@@ -1,0 +1,75 @@
+---
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/700.css';
+import '../styles/global.css';
+import Shield from '../components/Shield.astro';
+import { company, getRelease, repo, download, api } from '../data.js';
+const release = await getRelease();
+
+const { title, description, page } = Astro.props;
+const fullTitle = title ? `${title} · RustControll` : 'RustControll · Remote support from Controll IT Services';
+const links = [
+  ['/help/', 'How it works', 'help'],
+  ['/privacy/', 'Privacy', 'privacy'],
+  ['/download/', 'Download', 'download'],
+];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{fullTitle}</title>
+  <meta name="description" content={description}>
+  <meta name="theme-color" content="#110f1d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f4ff" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)}>
+  <meta property="og:title" content={fullTitle}>
+  <meta property="og:description" content={description}>
+  <meta property="og:type" content="website">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="in">
+    <nav class="site-nav" aria-label="Main">
+      <a class="brand" href="/"><Shield />RustControll</a>
+      {links.map(([href, text, key]) => (
+        <a href={href} aria-current={page === key ? 'page' : undefined}>{text}</a>
+      ))}
+    </nav>
+  </header>
+  <main id="main">
+    <slot />
+  </main>
+  <footer class="site-foot">
+    <div class="in">
+      <p>© {company.legal} · <a href={company.site}>controll.co.za</a> · {company.phone} · <a href={`mailto:${company.email}`}>{company.email}</a></p>
+      <p>Built on RustDesk (AGPL v3) · <a href={repo}>Source code</a> · <a href="/help.pdf">Help guide (PDF)</a></p>
+      <p class="admin noprint">For support staff: <a href={download(release.admin.name)}>{release.admin.name}</a> (<span data-rc-size="admin">{release.admin.size}</span>) · <a href={release.page}>All release files</a></p>
+    </div>
+  </footer>
+  <script is:inline define:vars={{ api }}>
+    // Show the newest release's version and sizes even if the site hasn't been rebuilt.
+    fetch(api, { headers: { Accept: 'application/vnd.github+json' } })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((j) => {
+        const mb = (b) => Math.round(b / 1048576) + ' MB';
+        const asset = { client: (n) => n === 'RustControll.exe', msix: (n) => n.endsWith('.msix'), admin: (n) => n === 'RustControllAdmin.exe' };
+        const found = {};
+        for (const [k, test] of Object.entries(asset)) found[k] = j.assets.find((a) => test(a.name));
+        const v = j.tag_name.replace(/^v/, '');
+        document.querySelectorAll('[data-rc="version"]').forEach((el) => { el.textContent = v; });
+        document.querySelectorAll('[data-rc-size]').forEach((el) => { const a = found[el.dataset.rcSize]; if (a) el.textContent = mb(a.size); });
+        document.querySelectorAll('[data-rc-link]').forEach((el) => {
+          const a = found[el.dataset.rcLink];
+          if (a) { el.textContent = a.name; el.href = a.browser_download_url; }
+        });
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

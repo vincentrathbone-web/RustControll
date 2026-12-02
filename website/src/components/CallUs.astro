@@ -1,0 +1,9 @@
+---
+import { company } from '../data.js';
+---
+<section class="in tight noprint">
+  <div class="cta">
+    <div><h2>Need help now?</h2><p>{company.phone} · {company.email}</p></div>
+    <a class="btn" href={company.phoneHref}>Call {company.short}</a>
+  </div>
+</section>

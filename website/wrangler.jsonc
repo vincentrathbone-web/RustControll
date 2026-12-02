@@ -1,0 +1,6 @@
+// Cloudflare Pages project for the RustControll website (static files only).
+{
+  "name": "rustcontroll",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-01"
+}
