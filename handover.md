@@ -250,7 +250,7 @@ Needs the user:
 - ✅ The user approved: public GitHub fork, LLVM 15 + vcpkg install, server on the VDS `vmcloud1` with Docker Compose.
 - ✅ LLVM 15.0.6 installed (winget). vcpkg cloned to `D:\Tools\vcpkg` at 9e593bb and bootstrapped.
   - User env vars: `VCPKG_ROOT=D:\Tools\vcpkg`, `LIBCLANG_PATH=C:\Program Files\LLVM\bin`.
-  - The library build (`vcpkg install --triplet x64-windows-static`, run from the upstream clone) finished (see below). Log: `D:\Tools\vcpkg-install.log`. Libraries go to `D:\Tools\vcpkg\installed`.
+  - The library build (`vcpkg install --triplet x64-windows-static`, run from the upstream clone) finished (see below). Log: `D:\Tools\vcpkg-install.log` (deleted 3 Dec 2026). Libraries go to `D:\Tools\vcpkg\installed`.
 - ✅ Prototype moved into `prototype/` (`git mv`; `node_modules` moved too). `.claude/launch.json` now runs `npm --prefix prototype run dev`. `npm run verify` from `prototype/` is still all green.
 - ✅ **Fork:** https://github.com/vincentrathbone-web/RustControll (public). Branch `master`.
   - Our history was merged with RustDesk master e78e6ab (`--allow-unrelated-histories`). Our README stays; RustDesk's is `README-RUSTDESK.md`. `.gitignore` = RustDesk's plus our `prototype/...` lines.
@@ -393,7 +393,7 @@ Needs the user:
   - The 0.5.0 copies in `D:\Tools\rc-update-test\{admin,client}` found it within 15 s. The admin showed "· Version 0.5.1 is ready"; the client showed the update card.
   - Update now: the old process exited, the exe was swapped (SHA-256 matched the release), and the new process started by itself. The admin About box then said "RustControll Admin 0.5.1 · You have the latest version."
   - The client swap and restart also passed, and its update card was gone afterwards.
-  - Build files for the release are in `D:\Tools\rc-release-0.5.1\`.
+  - Build files for the release were in `D:\Tools\rc-release-0.5.1\` (deleted 3 Dec 2026 to free space; the release is still on GitHub).
   - ⚠️ v0.5.1 was built before the branding and logo below, and GitHub shows it as "Latest". Replace it with a branded release (new version number) before customers download.
 
 ### Branding (1 Dec 2026)
