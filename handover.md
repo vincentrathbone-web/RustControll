@@ -56,6 +56,18 @@ Needs a second PC or VM:
 - [ ] Test: Restart the customer's PC.
 - [x] Test: a full session between two real PCs, including copy and paste both ways (the user, 2 Dec 2026).
 
+Quirks found by the user (2 Dec 2026, second-PC test; also in the roadmap as R6):
+- [ ] 1. Client: dragging the window from a 125% screen to a 100% screen makes it full screen.
+- [ ] 2. Client: starting it again sometimes opens a second copy instead of switching to the open window.
+- [ ] 3. Client: the Install link is easy to miss. Show at the top whether it is installed or portable, and offer Install when it is not installed.
+- [ ] 4. Client: customers can't tell if they have the latest version. Show an in-app Update button when it is out of date.
+- [ ] 5. Admin session: the customer's mouse pointer is not shown when they move it.
+- [ ] 6. Client: customers think the check code is required. Show "(optional)" next to the check code title.
+- [ ] 7. Client: the email address under Need help? is not a link.
+- [ ] 8. Client: Your ID card gets icon-only buttons: copy (icon instead of the Copy text), WhatsApp and email. WhatsApp and email stay greyed out until the next phase.
+- [ ] 9. Admin: Ctrl+Alt+Del is greyed out when the customer's app is not installed (no admin rights).
+- [ ] 10. Admin session: most Windows shortcuts act on this PC instead of going to the customer's PC.
+
 Needs the user:
 - [x] Website: choose a host (Cloudflare Pages, rust.controll.co.za) and build the new site (2 Dec 2026).
 - [x] Website: live at https://rust.controll.co.za (2 Dec 2026).
