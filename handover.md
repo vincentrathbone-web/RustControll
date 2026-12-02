@@ -152,6 +152,7 @@ Needs the user:
 - Unit tests: `cargo test --release --features admin --lib -- admin_store rustcontroll slint_ui`.
 - Screen pictures: from `tools/slint-snapshot`, `cargo run --release -- ../../docs/screens`.
 - Live test on one PC: start the **admin first, then the client** (see `tools/live-test/README.md`).
+- **Disk space (3 Dec 2026):** D: was down to 1.2 GB free, so a cleanup (the user's choices) freed 17 GB: `target\release`, Cargo's unpacked crates, the npm download cache, Gradle caches, old logs and downloads, the 0.5.1 release files and the HygixOS desktop build caches (its three finished installers kept). The next `--release` build starts from scratch (allow extra time). `release-fast` and the vcpkg libraries were kept.
 
 **Prototype** (from `prototype/`): `npm run dev` starts the dev server; `npm run verify` runs the type check, unit tests and browser tests.
 
