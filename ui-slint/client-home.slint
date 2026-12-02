@@ -5,6 +5,8 @@ import { Button, AboutSlint } from "std-widgets.slint";
 import { Theme, Card, Label } from "theme.slint";
 
 export component ClientHome inherits Window {
+    // Title bar and taskbar icon (the exe icon alone does not reach Slint windows).
+    icon: @image-url("../res/brand/app-icon.png");
     // Branding (white-label placeholders until R4).
     in property <string> app-name: "RustControll";
     in property <string> company: "Controll IT Services";

@@ -208,6 +208,8 @@ component DialogFrame inherits Rectangle {
 }
 
 export component AdminDevices inherits Window {
+    // Title bar and taskbar icon (the exe icon alone does not reach Slint windows).
+    icon: @image-url("../res/brand/app-icon.png");
     in property <string> app-name: "RustControll Admin";
     in property <string> company: "Controll IT Services";
     in property <string> server: "";

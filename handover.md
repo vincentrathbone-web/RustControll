@@ -47,6 +47,7 @@ Can be done on this PC:
 - [x] First branded release v0.5.2 (Full builds 14 min each, smoke-tested, signed, published as Latest).
 - [x] Test: update an installed copy. The installed 0.5.1 copy showed "Version 0.5.2 is ready to install"; Update, one admin prompt, new exe in place and service running in 34 s (hash matches the release), window reopened by itself.
 - [x] Test: "Open the folder" after a CSV export (opens Downloads in File Explorer) and Remove device (asks "Remove <name>?", removes it from the screen and `devices.json`, keeps the others). 2 Dec 2026, with a made-up device; the store was backed up to `D:Toolsc-admin-store-backup-*` first.
+- [x] Window icons: every app window (client Home and connection; admin Devices, Session and Files) showed the plain Windows icon in its title bar. Each Slint window now sets `icon: @image-url("../res/brand/app-icon.png")` (the exe icon does not reach Slint windows). Checked 2 Dec 2026 on both release-fast builds: the purple shield shows in the title bar.
 
 Needs a second PC or VM:
 - [ ] Test: mouse and keyboard, wheel direction, Ctrl+letter shortcuts, and the mouse on a second or third screen of the customer.
@@ -343,6 +344,7 @@ Needs the user:
 - ✅ Program and tray icons: `res/icon.ico`, `res/tray-icon.ico` and `res/*.png` are rebuilt by `tools/make-icons.ps1` (now from `res/brand/app-icon.png`). Run it again if the logo changes.
 - ✅ The exe icon was missing in Slint builds: upstream only embeds it with the old `inline` feature. `build.rs` now has `build_rustcontroll_resources()` (Slint release builds only), which adds the icon, RustDesk's usual DPI manifest, and our file details: ProductName "RustControll" / "RustControll Admin", Company "Controll IT Services (Pty) Ltd.", and a copyright line that credits RustDesk. Checked: both exes show the icon (now the shield) and these details.
 - ✅ The Slint defaults in `ui-slint/*.slint` now hold the real details instead of `[YOUR COMPANY]` etc.
+- ✅ Window title bar icons (2 Dec 2026): each `Window` in `ui-slint/*.slint` sets `icon` to `res/brand/app-icon.png`. Without it, Slint windows show the default Windows icon even though the exe has ours.
 - ✅ `website/help.html`, `website/index.html` and `help.pdf` are filled in and remade.
 - ✅ **RustControll app logo (user's pick, 1 Dec 2026):** "icon 3", a solid purple shield with a white PC screen holding an app window and a yellow mouse pointer below it. It was drawn from scratch after the user shared a reference line icon. Earlier rounds (mouse + lightning tiles, rusted shield) were not chosen; their drafts are in `res/brand/concepts/`.
   - Files: `res/brand/app-icon.svg` / `.png` (512 px, transparent) and `res/brand/app-logo.svg` / `.png` (icon + "RustControll" wordmark).

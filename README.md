@@ -52,7 +52,7 @@ There are two apps, built from this one repo:
 
 - ✅ Built-in server address and key (our own hbbs/hbbr). Users can't change them.
 - ✅ Own version number, and an update check from GitHub Releases. Releases are signed with our own Ed25519 key; the update is checked (signature and SHA-256) before it installs.
-- ✅ RustControll purple shield icon, and Controll IT Services file details in the exe.
+- ✅ RustControll purple shield icon (exe, tray and window title bars), and Controll IT Services file details in the exe.
 
 ### Built, but not tested live yet
 
