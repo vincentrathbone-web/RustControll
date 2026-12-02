@@ -1,0 +1,30 @@
+// TEMPORARY (tools-test builds only): a window that holds the Tools pane, opened from the Home
+// window's "Tools test" button, so the tools can be tried on this PC without a connection.
+// The WebView2 page covers the whole window (src/slint_ui/tools_pane.rs); this text shows only
+// until it appears, or when WebView2 is missing.
+
+import { Theme } from "theme.slint";
+
+export component ToolsTest inherits Window {
+    icon: @image-url("../res/brand/app-icon.png");
+    in property <string> tools-error: "";
+
+    title: "RustControll tools (test)";
+    preferred-width: 460px;
+    preferred-height: 700px;
+    min-width: 360px;
+    min-height: 480px;
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding: 24px;
+        alignment: center;
+        Text {
+            text: root.tools-error != "" ? root.tools-error : "Opening the tools…";
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            font-size: 13px;
+            color: Theme.muted;
+        }
+    }
+}

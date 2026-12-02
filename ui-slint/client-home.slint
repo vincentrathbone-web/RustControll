@@ -268,6 +268,12 @@ export component ClientHome inherits Window {
 
         Rectangle { vertical-stretch: 1; }
 
+        // TEMPORARY (tools-test builds only): opens the Tools pane without a connection.
+        if root.tools-test: Button {
+            text: "Tools test (temporary)";
+            clicked => { root.open-tools-test(); }
+        }
+
         HorizontalLayout {
             alignment: center;
             spacing: 18px;
@@ -307,6 +313,10 @@ export component ClientHome inherits Window {
     // True once a check has run without finding a newer release.
     in property <bool> update-checked: false;
     callback update-now();
+
+    // ---------- TEMPORARY: Tools test (only set in tools-test builds) ----------
+    in property <bool> tools-test: false;
+    callback open-tools-test();
 
     // ---------- Install on this PC ----------
     in property <bool> can-install: false;

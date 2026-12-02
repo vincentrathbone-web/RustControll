@@ -227,6 +227,9 @@ fn run_home() -> Result<(), slint::PlatformError> {
 
     #[cfg(windows)]
     install_ui::wire(&window);
+    // TEMPORARY: "Tools test" button (tools-test builds only).
+    #[cfg(all(windows, feature = "tools-test"))]
+    tools_pane::wire_test(&window);
     let _size_guard = keep_size_on_scale_change(window.as_weak());
     // Mark the window once it is on screen, so a second start can find it.
     #[cfg(windows)]

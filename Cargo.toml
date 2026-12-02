@@ -56,6 +56,9 @@ admin-test = []
 # RustControll admin app (your side): Devices screen + Slint remote session window.
 # Build: cargo build --release --features admin
 admin = ["slint"]
+# TEMPORARY, never ship: a "Tools test" button on the client's Home window that opens the Tools pane
+# without a connection, to test tools on this PC. Build: --features slint,tools-test
+tools-test = ["slint"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

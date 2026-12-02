@@ -7,6 +7,9 @@
 //! navigation and new windows blocked) and can only ask for a tool by its id. This side
 //! downloads and checks the list and the scripts (`crate::rustcontroll::tools`), checks the
 //! inputs again and runs the script (`crate::rustcontroll::tools_run`).
+//!
+//! TEMPORARY: `tools-test` builds also show a "Tools test" button on the Home window that opens
+//! the same page in its own window, with no connection needed (`wire_test`).
 
 use super::ClientConnection;
 use crate::rustcontroll::{
@@ -21,7 +24,10 @@ use slint::{ComponentHandle, LogicalSize};
 use std::{
     cell::RefCell,
     collections::HashMap,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, LazyLock, Mutex,
+    },
     time::Duration,
 };
 use wry::{
@@ -60,6 +66,13 @@ struct Shared {
 }
 
 static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
+
+/// TEMPORARY: set when the Home window's test window opens (tools-test builds only), so tools
+/// may run without a connection.
+static LOCAL_TEST: AtomicBool = AtomicBool::new(false);
+
+const NO_WEBVIEW: &str =
+    "The tools pane needs Microsoft Edge WebView2, which is missing or broken on this PC.";
 
 fn shared() -> std::sync::MutexGuard<'static, Shared> {
     SHARED.lock().unwrap_or_else(|e| e.into_inner())
@@ -107,37 +120,92 @@ fn open(w: &ClientConnection) {
     if !win.is_maximized() {
         win.set_size(LogicalSize::new(size.width + PANE_WIDTH, size.height));
     }
-    let made = VIEW.with(|v| v.borrow().is_some()) || {
-        match make_view(w) {
-            Ok(view) => {
-                VIEW.with(|v| *v.borrow_mut() = Some(view));
-                true
-            }
-            Err(e) => {
-                log::error!("tools: could not open the pane: {e}");
-                w.set_tools_error(
-                    "The tools pane needs Microsoft Edge WebView2, which is missing or broken on this PC."
-                        .into(),
-                );
-                false
-            }
+    let weak = w.as_weak();
+    let on_close = move || {
+        if let Some(w) = weak.upgrade() {
+            close(&w);
         }
     };
-    if made {
-        VIEW.with(|v| {
-            if let Some(v) = v.borrow().as_ref() {
-                let _ = v.webview.set_visible(true);
+    if let Err(msg) = show(w, Some(PANE_WIDTH), on_close) {
+        w.set_tools_error(msg.into());
+    }
+}
+
+/// Shows the web view in `w` (making it the first time) on the right-hand `width` logical pixels,
+/// or over the whole window when `None`, and keeps it there.
+fn show<T: ComponentHandle + 'static>(
+    w: &T,
+    width: Option<f32>,
+    on_close: impl Fn() + 'static,
+) -> Result<(), &'static str> {
+    if VIEW.with(|v| v.borrow().is_none()) {
+        match make_view(w.window(), on_close) {
+            Ok(view) => VIEW.with(|v| *v.borrow_mut() = Some(view)),
+            Err(e) => {
+                log::error!("tools: could not open the pane: {e}");
+                return Err(NO_WEBVIEW);
             }
-        });
-        place(w);
-        let weak = w.as_weak();
-        let timer = slint::Timer::default();
-        timer.start(slint::TimerMode::Repeated, Duration::from_millis(150), move || {
-            if let Some(w) = weak.upgrade() {
-                place(&w);
-            }
-        });
-        PLACER.with(|p| *p.borrow_mut() = Some(timer));
+        }
+    }
+    VIEW.with(|v| {
+        if let Some(v) = v.borrow().as_ref() {
+            let _ = v.webview.set_visible(true);
+        }
+    });
+    place(w.window(), width);
+    let weak = w.as_weak();
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, Duration::from_millis(150), move || {
+        if let Some(w) = weak.upgrade() {
+            place(w.window(), width);
+        }
+    });
+    PLACER.with(|p| *p.borrow_mut() = Some(timer));
+    Ok(())
+}
+
+/// TEMPORARY (tools-test builds only): the Home window's "Tools test" button opens the pane in
+/// its own window, and tools may run without a connection.
+#[cfg(feature = "tools-test")]
+pub fn wire_test(home: &super::ClientHome) {
+    thread_local! {
+        static TEST_WIN: RefCell<Option<super::ToolsTest>> = const { RefCell::new(None) };
+    }
+    home.set_tools_test(true);
+    home.on_open_tools_test(|| {
+        if let Some(tw) = TEST_WIN.with(|t| t.borrow().as_ref().map(|t| t.clone_strong())) {
+            let _ = tw.show();
+            return;
+        }
+        let tw = match super::ToolsTest::new() {
+            Ok(tw) => tw,
+            Err(e) => return log::error!("tools: could not open the test window: {e}"),
+        };
+        LOCAL_TEST.store(true, Ordering::SeqCst);
+        let _ = tw.show();
+        TEST_WIN.with(|t| *t.borrow_mut() = Some(tw.clone_strong()));
+        let weak = tw.as_weak();
+        slint::Timer::single_shot(Duration::from_millis(150), move || attach_test(weak, 0));
+    });
+}
+
+/// Puts the web view into the test window once its native window exists (it may appear a moment
+/// after `show()`).
+#[cfg(feature = "tools-test")]
+fn attach_test(weak: slint::Weak<super::ToolsTest>, tries: u32) {
+    use wry::raw_window_handle::HasWindowHandle;
+    let Some(tw) = weak.upgrade() else { return };
+    if tw.window().window_handle().window_handle().is_err() && tries < 20 {
+        slint::Timer::single_shot(Duration::from_millis(150), move || attach_test(weak, tries + 1));
+        return;
+    }
+    let on_close = move || {
+        if let Some(tw) = weak.upgrade() {
+            let _ = tw.hide();
+        }
+    };
+    if let Err(msg) = show(&tw, None, on_close) {
+        tw.set_tools_error(msg.into());
     }
 }
 
@@ -161,13 +229,14 @@ pub fn close(w: &ClientConnection) {
     }
 }
 
-/// Keeps the web view on the right-hand part of the window (it is a child window, so it does
-/// not follow Slint's layout by itself).
-fn place(w: &ClientConnection) {
-    let win = w.window();
+/// Keeps the web view on the right-hand `width` logical pixels of the window, or all of it when
+/// `None` (it is a child window, so it does not follow Slint's layout by itself).
+fn place(win: &slint::Window, width: Option<f32>) {
     let size = win.size();
-    let pane = (PANE_WIDTH * win.scale_factor()).round() as u32;
-    let x = size.width.saturating_sub(pane);
+    let pane = width
+        .map_or(size.width, |w| (w * win.scale_factor()).round() as u32)
+        .min(size.width);
+    let x = size.width - pane;
     VIEW.with(|v| {
         let mut v = v.borrow_mut();
         let Some(v) = v.as_mut() else { return };
@@ -192,10 +261,9 @@ fn data_dir() -> std::path::PathBuf {
     base.join(crate::rustcontroll::APP_NAME).join("WebView2")
 }
 
-fn make_view(w: &ClientConnection) -> wry::Result<View> {
+fn make_view(win: &slint::Window, on_close: impl Fn() + 'static) -> wry::Result<View> {
     let mut context = WebContext::new(Some(data_dir()));
-    let weak = w.as_weak();
-    let handle = w.window().window_handle();
+    let handle = win.window_handle();
     let webview = WebViewBuilder::new_with_web_context(&mut context)
         .with_html(PAGE)
         .with_background_color((245, 245, 247, 255))
@@ -206,7 +274,7 @@ fn make_view(w: &ClientConnection) -> wry::Result<View> {
         // The page is our own HTML; it may never go anywhere else.
         .with_navigation_handler(|url| url.starts_with("about:") || url.starts_with("data:"))
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
-        .with_ipc_handler(move |req| on_message(&weak, req.body()))
+        .with_ipc_handler(move |req| on_message(&on_close, req.body()))
         .build_as_child(&handle)?;
     Ok(View {
         webview,
@@ -215,7 +283,7 @@ fn make_view(w: &ClientConnection) -> wry::Result<View> {
     })
 }
 
-fn on_message(weak: &slint::Weak<ClientConnection>, body: &str) {
+fn on_message(on_close: &dyn Fn(), body: &str) {
     let Ok(msg) = serde_json::from_str::<serde_json::Value>(body) else {
         return;
     };
@@ -233,11 +301,7 @@ fn on_message(weak: &slint::Weak<ClientConnection>, body: &str) {
                 super::open_link(url);
             }
         }
-        "close" => {
-            if let Some(w) = weak.upgrade() {
-                close(&w);
-            }
-        }
+        "close" => on_close(),
         _ => {}
     }
 }
@@ -325,9 +389,10 @@ fn show_script(id: String) {
     });
 }
 
-/// Claims the single run slot; false when something is running or nobody is connected.
+/// Claims the single run slot; false when something is running or nobody is connected (the
+/// temporary test window needs no connection).
 fn claim(scope: &str, id: &str) -> bool {
-    if !super::cm::is_connected() {
+    if !super::cm::is_connected() && !LOCAL_TEST.load(Ordering::SeqCst) {
         send_error(scope, id, "Tools can only run while your support person is connected.");
         return false;
     }
