@@ -19,7 +19,7 @@ pub mod tools_run;
 pub mod update;
 
 /// RustControll's own version, used for releases and the update check (RustDesk's is `crate::VERSION`).
-pub const VERSION: &str = "0.5.2";
+pub const VERSION: &str = "0.6.0";
 
 /// Shown in window titles and used for the config folder (`%APPDATA%\RustControll`).
 #[cfg(not(any(feature = "admin", feature = "admin-test")))]

@@ -17,7 +17,7 @@ There are two apps, built from this one repo:
 - Releases: https://github.com/vincentrathbone-web/RustControll/releases
 - Screens: [docs/screens/](docs/screens/)
 
-> **Status:** first branded release, [0.5.2](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.5.2). Not yet given to customers. Everything below marked ✅ was tested live, mostly on **one PC** (admin and client side by side). Mouse and keyboard, copy and paste, and a full session were also tested between two real PCs.
+> **Status:** latest release [0.6.0](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.6.0) (adds the Tools pane, for testing on a test PC). Not yet given to customers. Everything below marked ✅ was tested live, mostly on **one PC** (admin and client side by side). Mouse and keyboard, copy and paste, and a full session were also tested between two real PCs.
 
 ## Features
 

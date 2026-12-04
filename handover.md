@@ -13,11 +13,12 @@ RustControll is a white-label, opt-in remote support tool that replaces TeamView
 - **History:** first a TypeScript + Vite prototype with a fake engine (`prototype/`, finished), then the real app (R0–R5).
 - **Design canvas:** https://claude.ai/artifact/6M9PUES3suSo5xZ33VEeuf
 
-## Current state (2 Dec 2026)
+## Current state (4 Dec 2026)
 
-- **Version:** `VERSION = "0.5.2"` in `src/rustcontroll.rs`. Latest commit on `master` is pushed to GitHub.
-- **Release:** v0.5.2 "RustControll 0.5.2" is the first branded release and GitHub's Latest (2 Dec 2026): `RustControll.exe`, `RustControllAdmin.exe`, `RustControll-0.5.2.msix`, `update.json`, `update.json.sig`. Files in `D:\Tools\rc-release-0.5.2\signed`. The v0.5.1 test release and its tag were deleted (user's choice).
-- **Unit tests:** 30 pass (2 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
+- **Version:** `VERSION = "0.6.0"` in `src/rustcontroll.rs`. Latest commit on `master` is pushed to GitHub.
+- **Release:** v0.6.0 "RustControll 0.6.0" (4 Dec 2026) adds the Tools pane (only while connected; no Tools test button) and is GitHub's Latest (user's choice), so the website and update cards offer it. Files: `RustControll.exe`, `RustControllAdmin.exe`, `RustControll-0.6.0.msix`, `update.json`, `update.json.sig`, in `D:\Tools\rc-release-0.6.0\signed`. Built with full `--release` (client 21 min, admin 9 min). Checked before publishing: Home shows "Version 0.6.0", no test button. Purpose: the user tests the tools on a test PC. v0.5.2 stays on GitHub (files in `D:\Tools\rc-release-0.5.2\signed`).
+- **Note:** the exes' Windows file details still say version 1.5.3 (RustDesk's number), as 0.5.2 did; the Apps list shows our version.
+- **Unit tests:** 44 pass (3 Dec 2026; `cargo test --profile release-fast --features admin --lib -- admin_store rustcontroll slint_ui`).
 - **Tested live (one PC, admin and client side by side):** online dots, connect + Accept, live screen, chat both ways, Reconnect, sound off, file upload/download/replace/new folder, device details + wallpaper, notes, CSV export, About + update check, client Help panel, full update round trip for both apps, icons and file details, branding. **Packaging (2 Dec 2026):** Install on this PC (service), a session through the service, wallpaper under SYSTEM, uninstall, the unsigned MSIX.
 - **Also tested live (2 Dec 2026):** file delete, rename and multi-select; switching the customer's screens; export "Open the folder"; Remove device; updating an **installed** copy (0.5.1 to 0.5.2).
 - **Tested by the user on a second PC (confirmed 2 Dec 2026):** copy and paste both ways, mouse and keyboard (with wheel and Ctrl+letter shortcuts), and a full session between two real PCs.
