@@ -23,14 +23,14 @@ foreach ($a in $up) {
     "STATUS Cable link=$($a.Name) - $($a.LinkSpeed)|ok"
   }
 }
-if ($up.Count -eq 0) { 'STATUS Connection=Not connected|bad'; 'RESULT fail Not connected to any network'; exit 1 }
+if ($up.Count -eq 0) { 'STATUS Connection=Not connected|bad'; 'FIX Reset the network=network.reset'; 'RESULT fail Not connected to any network'; exit 1 }
 
 $base = 'https://speed.cloudflare.com'
 $wc = New-Object Net.WebClient
 function Measure-Ms([scriptblock]$b) { $sw = [Diagnostics.Stopwatch]::StartNew(); & $b; $sw.Stop(); $sw.Elapsed.TotalMilliseconds }
 
 'PROGRESS 10 Measuring delay'
-try { $null = $wc.DownloadData("$base/__down?bytes=0") } catch { 'STATUS Internet=Cannot reach the speed test server|bad'; 'RESULT fail No internet connection'; exit 1 }
+try { $null = $wc.DownloadData("$base/__down?bytes=0") } catch { 'STATUS Internet=Cannot reach the speed test server|bad'; 'FIX Test the connection=network.test-connection'; 'RESULT fail No internet connection'; exit 1 }
 $lat = @(1..6 | ForEach-Object { Measure-Ms { $null = $wc.DownloadData("$base/__down?bytes=0") } })
 $min = [math]::Round(($lat | Measure-Object -Minimum).Minimum)
 $jit = [math]::Round((($lat | Measure-Object -Maximum).Maximum - ($lat | Measure-Object -Minimum).Minimum))
@@ -58,4 +58,6 @@ if ($ms -gt 0 -and $?) {
   "STATUS Upload=$upMbps Mbps|$tone"
 } else { 'STATUS Upload=Could not measure|warn' }
 'PROGRESS 100'
+# Slow or weak Wi-Fi: a crowded channel is a common cause.
+if (($sig -and $sig -lt 70) -or ($mbps -and $mbps -lt 25 -and $ssid)) { 'FIX Check Wi-Fi channels=network.wifi-channels' }
 'Speeds are measured to Cloudflare from this PC; other devices using the internet at the same time make them lower.'

@@ -27,4 +27,9 @@ foreach ($g in $groups | Select-Object -First 40) {
 }
 if ($groups.Count -gt 40) { "... and $($groups.Count - 40) more kinds." }
 $tone = if ($groups.Count -gt 15) { 'warn' } else { 'ok' }
+# Many different errors: repairing Windows' own files often helps.
+if ($tone -eq 'warn') {
+  'FIX Check system files=repair.system-files'
+  'FIX Repair the Windows image=repair.windows-image'
+}
 "RESULT $tone $($events.Count) errors, $($groups.Count) different kinds"

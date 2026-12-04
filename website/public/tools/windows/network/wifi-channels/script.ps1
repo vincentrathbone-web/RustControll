@@ -60,6 +60,7 @@ if ($mine) {
   $same = @($others | Where-Object Channel -eq $mine.Channel)
   $strongSame = @($same | Where-Object Rssi -ge -80)
   $tone = if ($strongSame.Count -ge 3) { 'bad' } elseif ($strongSame.Count -ge 1) { 'warn' } else { 'ok' }
+  if ($q -ne 'good') { 'FIX Run a speed test=network.speed-test' }
   "STATUS On your channel=$($same.Count) other network$(if ($same.Count -ne 1) { 's' })$(if ($same.Count) { " ($($strongSame.Count) strong)" })|$tone"
   if ($mine.Band -eq '2.4 GHz') {
     $near = @($others | Where-Object { $_.Channel -ne $mine.Channel -and [math]::Abs($_.Channel - $mine.Channel) -le 4 -and $_.Rssi -ge -80 })

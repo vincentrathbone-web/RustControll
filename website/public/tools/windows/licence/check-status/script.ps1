@@ -35,6 +35,13 @@ if ($svc.OA3xOriginalProductKey) {
   "STATUS Built-in key=None in this PC's firmware"
 }
 
+# Ways to fix it (legitimate only: the PC's own key or the customer's own key).
+if (-not $win -or $win.LicenseStatus -ne 1) {
+  if ($svc.OA3xOriginalProductKey) { "FIX Activate with this PC's own key=licence.firmware-key" }
+  "FIX Enter a product key=licence.product-key"
+  "LINK Activation help from Microsoft=https://support.microsoft.com/windows/activate-windows-c39005d4-95ee-b91e-b399-2820fda32227"
+}
+
 # Office: Microsoft 365 subscriptions (signed in) and perpetual licences (product keys).
 $c2r = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration'
 $office = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationId='$OfficeApp' AND PartialProductKey IS NOT NULL"
@@ -49,8 +56,11 @@ if ($activeOffice) {
   "STATUS Office=Microsoft 365 subscription (signed in)|ok"
 } elseif ($office) {
   "STATUS Office=$(Get-StatusText ($office | Select-Object -First 1).LicenseStatus)|bad"
+  "FIX Change Office edition (with a product key)=office.office-edition"
+  "LINK Sign in to Microsoft 365=https://www.office.com/"
 } elseif ($c2r) {
   "STATUS Office=Installed, no licence found yet (sign in to activate)|warn"
+  "LINK Sign in to Microsoft 365=https://www.office.com/"
 } else {
   "STATUS Office=Not installed"
 }

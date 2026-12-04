@@ -1,8 +1,8 @@
 {
   "format": 1,
   "publisher": "Controll IT Services",
-  "serial": 1796238629,
-  "generated": "2026-12-02T19:10:29Z",
+  "serial": 1796399075,
+  "generated": "2026-12-04T15:44:35Z",
   "categories": [
     {
       "os": "windows",
@@ -48,6 +48,49 @@
     }
   ],
   "tools": [
+    {
+      "os": "windows",
+      "category": "cleanup",
+      "id": "cleanup.disk-space",
+      "name": "Clean up disk space",
+      "description": "Removes temporary files and old update downloads to free space on drive C:.",
+      "duration": "1–30 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Removes temporary files older than 2 days (Windows and every user)",
+        "Removes Windows Update's finished downloads and the delivery cache",
+        "Optional: empties the Recycle Bin and removes old Windows update files",
+        "Never touches documents, photos or other personal files",
+        "Shows how much space was freed"
+      ],
+      "inputs": [
+        {
+          "id": "EXTRAS",
+          "label": "Also",
+          "type": "multi",
+          "required": false,
+          "choices": [
+            {
+              "value": "recycle",
+              "label": "Empty the Recycle Bin (files in it are gone for good)"
+            },
+            {
+              "value": "components",
+              "label": "Remove old Windows update files (10–30 min)"
+            }
+          ]
+        }
+      ],
+      "script": {
+        "path": "windows/cleanup/disk-space/script.ps1",
+        "sha256": "5c4010c01abfaad8f664fbd26e607ecf8c07dd2190a05a209dab1b42dd552f1d"
+      },
+      "list": null
+    },
     {
       "os": "windows",
       "category": "cleanup",
@@ -120,7 +163,7 @@
       "show_command_line": false,
       "changes": false,
       "reboot": false,
-      "version": 1,
+      "version": 2,
       "steps": [
         "Reads the Windows licence",
         "Reads the Office licence, if Office is installed",
@@ -129,7 +172,7 @@
       "inputs": [],
       "script": {
         "path": "windows/licence/check-status/script.ps1",
-        "sha256": "475f197cfd468e5e3ca1a68754f986b95ece56e810144c243277fa0f6fa550ab"
+        "sha256": "9f51ff77f0a5be494314f3433bdcde4a8b4fb87d4c3552da883ad239fec0f627"
       },
       "list": null
     },
@@ -249,7 +292,7 @@
       "show_command_line": false,
       "changes": false,
       "reboot": false,
-      "version": 1,
+      "version": 2,
       "steps": [
         "Reads the Wi-Fi or cable link speed and signal",
         "Measures delay and download and upload speed with Cloudflare's speed test (about 35 MB of data)",
@@ -258,7 +301,7 @@
       "inputs": [],
       "script": {
         "path": "windows/network/speed-test/script.ps1",
-        "sha256": "d640cbe1b1791501e36e467b0e02bde7f857684d3937ad15f38d183afed5478c"
+        "sha256": "c111adf7e89c05d18b13d843a75c918214dda06fd0e21476fe0837eff825518d"
       },
       "list": null
     },
@@ -273,7 +316,7 @@
       "show_command_line": false,
       "changes": false,
       "reboot": false,
-      "version": 2,
+      "version": 3,
       "steps": [
         "Checks the network adapter",
         "Pings the router",
@@ -283,7 +326,7 @@
       "inputs": [],
       "script": {
         "path": "windows/network/test-connection/script.ps1",
-        "sha256": "e3de95b7c6f6552b8a31d6e6d870685fe7d72e7cbfe8b673a1840605369f0546"
+        "sha256": "ae20d6f24eb79a51372d9156033a028f493cb1e2eb8147cbe81e9d8ef28f5f21"
       },
       "list": null
     },
@@ -298,7 +341,7 @@
       "show_command_line": false,
       "changes": false,
       "reboot": false,
-      "version": 1,
+      "version": 2,
       "steps": [
         "Scans for nearby Wi-Fi networks",
         "Counts the networks on and next to your channel",
@@ -308,7 +351,7 @@
       "inputs": [],
       "script": {
         "path": "windows/network/wifi-channels/script.ps1",
-        "sha256": "a13ec2471a457cfb57e3c7e29ca92b1e28347045a1218ee4de204e9cb286f823"
+        "sha256": "df4ad736f773eafd5ebcc01838628182810043e4a3ee306e8bfd8857ecbd2b0f"
       },
       "list": null
     },
@@ -474,7 +517,7 @@
       "show_command_line": false,
       "changes": false,
       "reboot": false,
-      "version": 1,
+      "version": 2,
       "steps": [
         "Reads the health each drive reports",
         "Shows free space on each drive",
@@ -483,7 +526,7 @@
       "inputs": [],
       "script": {
         "path": "windows/repair/disk-health/script.ps1",
-        "sha256": "901126f704bda05f8fb2f01744cf343e23b0b077f5c202164ec25d848aad3e01"
+        "sha256": "05b1c30185e0b59bfd62a37145a4e600d57163880c0a335b54452ab54a83912c"
       },
       "list": null
     },
@@ -498,7 +541,7 @@
       "show_command_line": true,
       "changes": false,
       "reboot": false,
-      "version": 2,
+      "version": 3,
       "steps": [
         "Reads the System and Application logs",
         "Shows the last 24 hours of errors",
@@ -507,7 +550,7 @@
       "inputs": [],
       "script": {
         "path": "windows/repair/recent-errors/script.ps1",
-        "sha256": "8b8f2ef0b88774540fa3e37964c19488ce0e07798b628b2286807ea51c2f2de1"
+        "sha256": "f11de68692de7edc6888349f2e272ce6f2cab0b286bd12721e7b4ecca8a6515a"
       },
       "list": null
     },
@@ -594,7 +637,7 @@
       "show_command_line": false,
       "changes": false,
       "reboot": false,
-      "version": 1,
+      "version": 2,
       "steps": [
         "Finds which antivirus Windows is using",
         "Reads each Defender protection and the virus definitions",
@@ -604,7 +647,7 @@
       "inputs": [],
       "script": {
         "path": "windows/security/defender-status/script.ps1",
-        "sha256": "e9fa8b032d417c431dd6839a913b38627a14038441188282ed036d92b8bc5dfd"
+        "sha256": "2bc8d2b822ac224fe31fd84d2897657e12ecaab224ac0168ca726675a861b897"
       },
       "list": null
     },
@@ -637,6 +680,31 @@
     {
       "os": "windows",
       "category": "system",
+      "id": "system.driver-updates",
+      "name": "Install driver updates",
+      "description": "Downloads and installs the driver updates Windows Update offers for this PC.",
+      "duration": "5–30 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": true,
+      "version": 1,
+      "steps": [
+        "Asks Windows Update which driver updates are offered for this PC",
+        "Downloads them",
+        "Installs them one by one, with progress",
+        "Tells you if the PC needs a restart to finish"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/system/driver-updates/script.ps1",
+        "sha256": "b41261b65292411ec6b60b2ab0f1bcae6aa61ca1eafbfe1610aa916234e5ac29"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "system",
       "id": "system.drivers",
       "name": "Check drivers",
       "description": "Finds devices with driver problems, old graphics drivers and driver updates.",
@@ -645,7 +713,7 @@
       "show_command_line": false,
       "changes": false,
       "reboot": false,
-      "version": 1,
+      "version": 2,
       "steps": [
         "Lists devices that have a problem or no driver",
         "Shows the graphics driver version and age",
@@ -656,7 +724,7 @@
       "inputs": [],
       "script": {
         "path": "windows/system/drivers/script.ps1",
-        "sha256": "16a20634d6e2ddf2f893758a281dab389448aae29fba1f11f447716b3c992046"
+        "sha256": "0c52d2766601f9937bd045a33f8d47c2bbd6405cd81ab7c379f4bbb160a33aee"
       },
       "list": null
     },
@@ -681,6 +749,79 @@
       "script": {
         "path": "windows/system/pc-specs/script.ps1",
         "sha256": "38868bc71e23b34bbbdc5126afc67ffe3fc0ad8921342b545b41932c7a15dad3"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "system",
+      "id": "system.store-app-updates",
+      "name": "Update Store apps",
+      "description": "Asks the Microsoft Store to update all its apps now.",
+      "duration": "Under 1 min (updates continue in the background)",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Asks the Microsoft Store to look for app updates now",
+        "The Store downloads and installs them in the background",
+        "Open the Store's Library to watch the progress"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/system/store-app-updates/script.ps1",
+        "sha256": "9179b894d1aba77d6c0f28d28e26b49fd6d3dda8d91459bae19dc360304ae923"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "system",
+      "id": "system.update-check",
+      "name": "Check for Windows updates",
+      "description": "Shows which Windows and driver updates are waiting, and whether a restart is due.",
+      "duration": "1–3 min",
+      "admin": false,
+      "show_command_line": false,
+      "changes": false,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Asks Windows Update which updates are waiting",
+        "Checks whether a restart is needed to finish earlier updates",
+        "Changes nothing on this PC"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/system/update-check/script.ps1",
+        "sha256": "c6d6ebf8f4471088666b8ebf162107de99d9c9286536e455a288677886c8238b"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "system",
+      "id": "system.windows-updates",
+      "name": "Install Windows updates",
+      "description": "Downloads and installs the waiting Windows updates (not drivers).",
+      "duration": "10–60 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": true,
+      "version": 1,
+      "steps": [
+        "Asks Windows Update which updates are waiting (not drivers)",
+        "Downloads them",
+        "Installs them one by one, with progress",
+        "Tells you if the PC needs a restart to finish"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/system/windows-updates/script.ps1",
+        "sha256": "19b1e3c0bad574aef684feb8267d208bb9694855d7e296bdf0771e0bee714c12"
       },
       "list": null
     }

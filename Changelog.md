@@ -4,6 +4,7 @@ What changed in RustControll, newest first, in plain words.
 
 ## 2026-12-04 16:58
 
+- New: Version 0.7.0 with all the changes below.
 - New: A clear About button in the support app.
 - New: About shows the maker, version, website and source code.
 - New: Both apps look for updates every 15 minutes.

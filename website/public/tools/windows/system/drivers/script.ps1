@@ -55,4 +55,5 @@ switch -Regex ($maker) {
   'Microsoft' { 'LINK Surface drivers=https://support.microsoft.com/surface' }
   'Samsung' { 'LINK Samsung drivers=https://www.samsung.com/support' }
 }
+if ($problems.Count -or $found.Count) { 'FIX Install driver updates=system.driver-updates' }
 if ($problems.Count) { "RESULT warn $($problems.Count) device(s) need a driver" }

@@ -17,7 +17,7 @@ There are two apps, built from this one repo:
 - Releases: https://github.com/vincentrathbone-web/RustControll/releases
 - Screens: [docs/screens/](docs/screens/)
 
-> **Status:** latest release [0.6.2](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.6.2) (the admin app comes as a setup and updates itself; the client has the Tools pane). Not yet given to customers. Everything below marked ✅ was tested live, mostly on **one PC** (admin and client side by side). Mouse and keyboard, copy and paste, and a full session were also tested between two real PCs.
+> **Status:** latest release [0.7.0](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.7.0) (About and 15-minute update check in both apps, Accept window in front, one connection window with a chat drawer, Fix buttons in the Tools). Not yet given to customers. Everything below marked ✅ was tested live, mostly on **one PC** (admin and client side by side). Mouse and keyboard, copy and paste, and a full session were also tested between two real PCs.
 
 ## Features
 
@@ -64,7 +64,7 @@ There are two apps, built from this one repo:
 - ❌ The mouse on the customer's second or third screen.
 - ❌ The Tools that change the PC (activation, repairs, resets, Office, editions, Defender turn-on, Store apps, McAfee). Clear the DNS cache is the only one tested.
 
-### In the next release (0.7.0), tested on this PC
+### New in 0.7.0, tested on this PC
 
 - ✅ About button in the admin app (maker, contact, version, GitHub link, Check for updates) and a fuller About in the client.
 - ✅ Update check every 15 minutes in both apps; a window lists what is new before updating (Update now tested in both apps). The Windows notification is not checked yet.

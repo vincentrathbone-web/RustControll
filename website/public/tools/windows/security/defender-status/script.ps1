@@ -51,3 +51,10 @@ else { 'STATUS Firewall=On for all networks|ok' }
 
 $threats = @(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -gt (Get-Date).AddDays(-30) })
 if ($threats.Count) { "STATUS Threats found (30 days)=$($threats.Count)|warn" } else { 'STATUS Threats found (30 days)=None|ok' }
+
+# Ways to fix what was found (only when Defender is the antivirus in charge).
+$weak = (-not $s.AntivirusEnabled) -or (-not $s.RealTimeProtectionEnabled) -or ($p.MAPSReporting -eq 0) -or
+  (-not $s.BehaviorMonitorEnabled) -or (-not $s.IoavProtectionEnabled) -or ($p.PUAProtection -ne 1) -or
+  ($age -gt 2) -or $offFw.Count
+if ($s.AMRunningMode -eq 'Normal' -and $weak) { 'FIX Turn on all Defender protections=security.defender-turn-on' }
+if ($age -gt 7) { 'FIX Install Windows updates=system.windows-updates' }
