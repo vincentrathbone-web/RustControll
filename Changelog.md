@@ -10,6 +10,7 @@ What changed in RustControll, newest first, in plain words.
 - New: A Windows notification when an update is ready.
 - New: See what's new and fixed before you update.
 - Improved: Connection requests now pop up in front of you.
+- Fixed: Connection requests stay on top until you answer.
 - Improved: Accepting a connection no longer asks confusing questions.
 - Improved: Tools and messages now share one tidy window.
 - New: Fix buttons on check results, like "Activate Windows".

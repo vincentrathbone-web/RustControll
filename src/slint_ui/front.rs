@@ -13,7 +13,7 @@ use winapi::{
         AttachThreadInput, BringWindowToTop, FlashWindowEx, GetForegroundWindow,
         GetWindowThreadProcessId, IsIconic, SetForegroundWindow, SetWindowPos, ShowWindow,
         FLASHWINFO, FLASHW_ALL, FLASHW_TIMERNOFG, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE,
-        SWP_NOSIZE, SWP_SHOWWINDOW, SW_RESTORE, SW_SHOW,
+        SWP_NOACTIVATE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_RESTORE, SW_SHOW,
     },
 };
 
@@ -24,6 +24,24 @@ fn hwnd(win: &slint::Window) -> Option<HWND> {
     match h.as_raw() {
         RawWindowHandle::Win32(h) => Some(h.hwnd.get() as HWND),
         _ => None,
+    }
+}
+
+/// Puts the window above other windows again without taking the focus. The window toolkit can
+/// reset this after the window is first shown, so the Accept window calls it while it waits.
+pub fn keep_on_top(win: &slint::Window) {
+    if let Some(hwnd) = hwnd(win) {
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
     }
 }
 

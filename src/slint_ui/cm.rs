@@ -83,11 +83,26 @@ fn mark_connected(w: &ClientConnection) {
 #[cfg(windows)]
 fn raise_when_ready(weak: slint::Weak<ClientConnection>, on_top: bool, tries: u32) {
     let Some(w) = weak.upgrade() else { return };
-    if !super::front::raise(w.window(), on_top) && tries < 20 {
+    if super::front::raise(w.window(), on_top) {
+        if on_top {
+            hold_on_top(weak);
+        }
+    } else if tries < 20 {
         slint::Timer::single_shot(Duration::from_millis(150), move || {
             raise_when_ready(weak, on_top, tries + 1)
         });
     }
+}
+
+/// Keeps the Accept window above other windows, once a second, until the customer answers.
+#[cfg(windows)]
+fn hold_on_top(weak: slint::Weak<ClientConnection>) {
+    let Some(w) = weak.upgrade() else { return };
+    if w.get_state() != ConnState::Ask {
+        return;
+    }
+    super::front::keep_on_top(w.window());
+    slint::Timer::single_shot(Duration::from_secs(1), move || hold_on_top(weak));
 }
 
 /// Receives RustDesk's connection-manager events (on the IPC thread) and forwards them to
