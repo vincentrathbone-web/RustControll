@@ -275,8 +275,15 @@ export component AdminDevices inherits Window {
     in property <string> update-version: "";   // "" = no newer release found
     in property <string> update-status: "";
     in property <bool> update-busy: false;
+    in property <string> update-changes: "";   // the new version's changes and fixes, one per line
+    in-out property <bool> show-update: false; // the "update ready" window (opened by the 15-minute check)
+    in property <string> phone: "+27 68 685 2742";
+    in property <string> email: "vincent@controll.co.za";
+    in property <string> website: "controll.co.za";
+    in property <string> source-url: "github.com/vincentrathbone-web/RustControll";
     callback check-updates();
     callback update-now();
+    callback open-link(string);   // https:// and mailto: only (checked in Rust)
 
     title: company + " Support";
     preferred-width: 1280px;
@@ -305,6 +312,33 @@ export component AdminDevices inherits Window {
                     vertical-alignment: center;
                 }
                 Rectangle { }
+                if root.update-version != "": VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 32px;
+                        width: update-chip.preferred-width + 24px;
+                        border-radius: 16px;
+                        background: Theme.orange;
+                        accessible-role: button;
+                        accessible-label: "Version " + root.update-version + " is ready. See what is new";
+                        accessible-action-default => { root.show-update = true; }
+                        update-chip := Text {
+                            text: "Version " + root.update-version + " is ready · See what's new";
+                            color: white;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.show-update = true; } }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    BigButton {
+                        width: 100px;
+                        text: "About";
+                        clicked => { root.show-about = true; }
+                    }
+                }
                 VerticalLayout {
                     alignment: center;
                     BigButton {
@@ -439,7 +473,7 @@ export component AdminDevices inherits Window {
                 Text { text: "Double-click a device to connect · Details shows history and notes"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
                 if root.update-version != "": VerticalLayout {
                     alignment: center;
-                    LinkText { font-size: 12px; text: "· Version " + root.update-version + " is ready"; clicked => { root.show-about = true; } }
+                    LinkText { font-size: 12px; text: "· Version " + root.update-version + " is ready"; clicked => { root.show-update = true; } }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -752,8 +786,25 @@ export component AdminDevices inherits Window {
     // ---------- About ----------
     if root.show-about: DialogFrame {
         title: "About";
+        card-width: 560px;
         close => { root.show-about = false; }
-        Text { text: root.app-name + " " + root.version; font-size: 15px; font-weight: 600; color: Theme.text; }
+        Text { text: root.app-name; font-size: 17px; font-weight: 700; color: Theme.text; }
+        Text { text: "Version " + root.version; font-size: 14px; color: Theme.muted; }
+        Text { text: "Made by " + root.company; font-size: 14px; color: Theme.text; }
+        HorizontalLayout {
+            spacing: 16px;
+            Text { text: root.phone; font-size: 13px; color: Theme.text; vertical-alignment: center; }
+            LinkText { font-size: 13px; text: root.email; clicked => { root.open-link("mailto:" + root.email); } }
+            LinkText { font-size: 13px; text: root.website; clicked => { root.open-link("https://" + root.website); } }
+            Rectangle { }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: "Source code:"; font-size: 13px; color: Theme.text; vertical-alignment: center; }
+            LinkText { font-size: 13px; text: root.source-url; clicked => { root.open-link("https://" + root.source-url); } }
+            Rectangle { }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
         HorizontalLayout {
             spacing: 12px;
             Text {
@@ -772,8 +823,8 @@ export component AdminDevices inherits Window {
             if root.update-version != "": BigButton {
                 width: 170px;
                 primary: true;
-                text: root.update-busy ? "Downloading…" : "Update now";
-                clicked => { if !root.update-busy { root.update-now(); } }
+                text: "See what's new";
+                clicked => { root.show-about = false; root.show-update = true; }
             }
         }
         Rectangle { height: 1px; background: Theme.line; }
@@ -793,6 +844,46 @@ export component AdminDevices inherits Window {
         HorizontalLayout {
             alignment: end;
             BigButton { width: 110px; text: "Close"; clicked => { root.show-about = false; } }
+        }
+    }
+    // ---------- Update ready (15-minute check, or "See what's new") ----------
+    if root.show-update && root.update-version != "": DialogFrame {
+        title: "Version " + root.update-version + " is ready";
+        card-width: 560px;
+        close => { root.show-update = false; }
+        Text { text: "You have version " + root.version + ". What is new and fixed:"; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+        Rectangle {
+            height: min(changes.preferred-height, 300px);
+            border-radius: 10px;
+            background: Theme.bg;
+            ScrollView {
+                changes := VerticalLayout {
+                    padding: 12px;
+                    Text {
+                        text: root.update-changes;
+                        wrap: word-wrap;
+                        font-size: 14px;
+                        color: Theme.text;
+                    }
+                }
+            }
+        }
+        Text {
+            text: root.update-busy ? "Downloading and checking the update… Windows will ask for permission." : root.update-status;
+            font-size: 13px;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 12px;
+            BigButton { width: 110px; text: "Later"; clicked => { root.show-update = false; } }
+            BigButton {
+                width: 150px;
+                primary: true;
+                text: root.update-busy ? "Updating…" : "Update now";
+                clicked => { if !root.update-busy { root.update-now(); } }
+            }
         }
     }
 }

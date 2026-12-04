@@ -2,6 +2,19 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-04 16:58
+
+- New: A clear About button in the support app.
+- New: About shows the maker, version, website and source code.
+- New: Both apps look for updates every 15 minutes.
+- New: A Windows notification when an update is ready.
+- New: See what's new and fixed before you update.
+- Improved: Connection requests now pop up in front of you.
+- Improved: Accepting a connection no longer asks confusing questions.
+- Improved: Tools and messages now share one tidy window.
+- New: Fix buttons on check results, like "Activate Windows".
+- New: Tools for Windows, driver and Store app updates, and disk clean-up.
+
 ## 2026-12-04 16:05
 
 - New: Version 0.6.2 of the support app.

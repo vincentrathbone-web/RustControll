@@ -6,13 +6,18 @@
 //! clicks go back through `ui_cm_interface::{authorize, close, send_chat, switch_permission}`.
 //!
 //! RustControll shows one connection at a time (the latest). `approve-mode = click` (see
-//! `crate::rustcontroll`) means every connection waits here for Accept.
+//! `crate::rustcontroll`) means every connection waits here for Accept. The Accept window
+//! comes to the front and stays on top until the customer answers. There are no permission
+//! switches: Accept allows mouse and keyboard, files, and copy and paste. Once connected, the
+//! same window shows the Tools page with a chat drawer.
 
 use super::{format_clock, format_id, initial, ChatMsg, ClientConnection, ConnState};
 use crate::ui_cm_interface::{self as cm_if, Client, ConnectionManager, InvokeUiCM};
 use hbb_common::log;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+#[cfg(windows)]
+use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// RustDesk's connection id of the connection on screen (0 = none yet).
@@ -45,7 +50,19 @@ fn push_message(w: &ClientConnection, mine: bool, text: String) {
             text: text.into(),
         });
     }
+    // A message from the support person opens the chat drawer, unless the customer hid it;
+    // then it only counts up on the Messages button.
+    if !mine && !w.get_chat_open() {
+        if w.get_chat_dismissed() {
+            w.set_unread(w.get_unread() + 1);
+        } else {
+            w.set_chat_open(true);
+        }
+    }
 }
+
+/// Everything RustControll allows after Accept (there are no switches to turn them off).
+const PERMISSIONS: [&str; 3] = ["keyboard", "file", "clipboard"];
 
 fn mark_connected(w: &ClientConnection) {
     if SINCE.load(Ordering::SeqCst) == 0 {
@@ -53,6 +70,24 @@ fn mark_connected(w: &ClientConnection) {
     }
     w.set_elapsed(format_clock(0).into());
     w.set_state(ConnState::Connected);
+    #[cfg(windows)]
+    {
+        // Answered: the window no longer needs to stay above everything.
+        super::front::raise(w.window(), false);
+        super::tools_pane::open(w);
+    }
+}
+
+/// Brings the window to the front once its native window exists (it may appear a moment after
+/// `show()`). `on_top` keeps it above other windows while it asks for Accept.
+#[cfg(windows)]
+fn raise_when_ready(weak: slint::Weak<ClientConnection>, on_top: bool, tries: u32) {
+    let Some(w) = weak.upgrade() else { return };
+    if !super::front::raise(w.window(), on_top) && tries < 20 {
+        slint::Timer::single_shot(Duration::from_millis(150), move || {
+            raise_when_ready(weak, on_top, tries + 1)
+        });
+    }
 }
 
 /// Receives RustDesk's connection-manager events (on the IPC thread) and forwards them to
@@ -78,17 +113,17 @@ impl InvokeUiCM for SlintCmHandler {
         }
         let (name, peer_id, authorized) =
             (client.name.clone(), client.peer_id.clone(), client.authorized);
-        let (keyboard, file, clipboard) = (client.keyboard, client.file, client.clipboard);
         let _ = self.window.upgrade_in_event_loop(move |w| {
             w.set_peer_name(name.clone().into());
             w.set_who_initial(initial(&name).into());
             w.set_peer_id(format_id(&peer_id).into());
-            w.set_perm_keyboard(keyboard);
-            w.set_perm_file(file);
-            w.set_perm_clipboard(clipboard);
             if new {
                 w.set_messages(ModelRc::new(VecModel::<ChatMsg>::default()));
+                w.set_chat_open(false);
+                w.set_chat_dismissed(false);
+                w.set_unread(0);
             }
+            let _ = w.show();
             if authorized {
                 mark_connected(&w);
             } else {
@@ -96,8 +131,9 @@ impl InvokeUiCM for SlintCmHandler {
                 #[cfg(windows)]
                 super::tools_pane::close(&w);
                 w.set_state(ConnState::Ask);
+                #[cfg(windows)]
+                raise_when_ready(w.as_weak(), true, 0);
             }
-            let _ = w.show();
         });
     }
 
@@ -136,6 +172,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let id = current();
             log::info!("cm: customer accepted connection {id}");
             cm_if::authorize(id);
+            for name in PERMISSIONS {
+                cm_if::switch_permission(id, name.to_owned(), true);
+            }
             if let Some(w) = weak.upgrade() {
                 mark_connected(&w);
             }
@@ -160,10 +199,6 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 push_message(&w, true, text);
             }
         }
-    });
-    window.on_permission_changed(|name, on| {
-        log::info!("cm: permission {name} -> {on}");
-        cm_if::switch_permission(current(), name.to_string(), on);
     });
     #[cfg(windows)]
     super::tools_pane::wire(&window);

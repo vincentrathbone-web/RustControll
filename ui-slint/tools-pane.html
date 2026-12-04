@@ -98,6 +98,7 @@ const S = {
   status: 'loading', error: '', list: null, view: 'list', sel: null,
   vals: {}, choices: {}, listing: null, scripts: {}, scriptErr: {}, showScript: {},
   runs: {}, busy: null, confirm: null, peek: {},
+  closable: true, // false in the connection window, where the tools are the main part
 };
 
 function h(tag, props, ...kids) {
@@ -139,7 +140,7 @@ function problems(t) {
 }
 
 function newRun(no) {
-  return { no, lines: [], rows: [], progress: null, progressText: '', result: null, links: [], reboot: false, done: false, code: null, termEl: null, shown: 0 };
+  return { no, lines: [], rows: [], progress: null, progressText: '', result: null, links: [], fixes: [], reboot: false, done: false, code: null, termEl: null, shown: 0 };
 }
 function ingest(r, k, t) {
   let m;
@@ -162,6 +163,10 @@ function ingest(r, k, t) {
     r.lines.push({ t, k: 'proto' });
   } else if ((m = /^LINK ([^=]+)=(https:\/\/\S+)$/.exec(t))) {
     r.links.push({ label: m[1], url: m[2] });
+    r.lines.push({ t, k: 'proto' });
+  } else if ((m = /^FIX ([^=]+)=([a-z0-9][a-z0-9.-]*)$/.exec(t))) {
+    // A button that opens another tool from the signed list to fix what was found.
+    if (!r.fixes.some((f) => f.id === m[2])) r.fixes.push({ label: m[1].trim(), id: m[2] });
     r.lines.push({ t, k: 'proto' });
   } else if (t === 'REBOOT') {
     r.reboot = true;
@@ -210,6 +215,7 @@ window.rcRecv = (msg) => {
       break;
     }
     case 'note': toast(msg.msg); break;
+    case 'mode': S.closable = !!msg.closable; break;
   }
   schedule();
 };
@@ -241,7 +247,7 @@ function render() {
     t ? h('button', { class: 'iconbtn', title: 'Back to all tools', 'aria-label': 'Back to all tools', onclick: back }, '‹') : null,
     h('h1', null, t ? t.name : 'Tools'),
     !t && S.status !== 'loading' ? h('button', { class: 'iconbtn', title: 'Get the list again', 'aria-label': 'Get the list again', onclick: () => post({ t: 'refresh' }) }, '↻') : null,
-    h('button', { class: 'iconbtn', title: 'Close the tools', 'aria-label': 'Close the tools', onclick: () => post({ t: 'close' }) }, '×'));
+    S.closable ? h('button', { class: 'iconbtn', title: 'Close the tools', 'aria-label': 'Close the tools', onclick: () => post({ t: 'close' }) }, '×') : null);
   const body = h('div', { class: 'body' }, t ? toolView(t) : listView());
   app.replaceChildren(top, body);
   if (prevBody && S.view === (prevBody.dataset.view || '') && (S.sel || '') === (prevBody.dataset.sel || '')) body.scrollTop = keepScroll;
@@ -384,6 +390,8 @@ function liveView(t, r) {
     if (r.result) out.push(h('div', { class: 'result ' + r.result.tone }, r.result.text || r.result.tone));
     else out.push(h('div', { class: 'result ' + (r.code === 0 ? 'ok' : 'fail') }, r.code === 0 ? 'Done' : `Did not finish (exit code ${r.code})`));
   }
+  const fixes = r.fixes.filter((f) => tool(f.id));
+  if (fixes.length) out.push(h('div', { class: 'links' }, fixes.map((f) => h('button', { class: 'btn primary', title: 'Opens: ' + tool(f.id).name, onclick: () => open(f.id) }, f.label))));
   if (r.links.length) out.push(h('div', { class: 'links' }, r.links.map((l) => h('button', { class: 'btn', onclick: () => post({ t: 'open', url: l.url }) }, l.label))));
   if (r.done && r.reboot) out.push(h('div', { class: 'result warn' }, 'Restart the PC to finish.'));
   return out;

@@ -17,6 +17,8 @@ mod install_ui;
 #[cfg(windows)]
 mod single;
 #[cfg(windows)]
+mod front;
+#[cfg(windows)]
 mod tools_pane;
 mod updates;
 #[cfg(feature = "admin")]
@@ -138,15 +140,14 @@ fn keep_size_on_scale_change(
 }
 
 /// How often the Home window looks for a newer release while it stays open.
-const UPDATE_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 
 /// True for the links the Home window may open (email and web only, never files or programs).
 fn is_safe_link(url: &str) -> bool {
     url.starts_with("mailto:") || url.starts_with("https://")
 }
 
-/// Opens an email or web link in the customer's default app.
-fn open_link(url: &str) {
+/// Opens an email or web link in the default app (Home, About and the admin's About box).
+pub(super) fn open_link(url: &str) {
     if !is_safe_link(url) {
         log::warn!("Refused to open link: {url}");
         return;
@@ -170,35 +171,65 @@ fn run_home() -> Result<(), slint::PlatformError> {
     window.set_app_name(crate::common::get_app_name().into());
     window.set_version(crate::rustcontroll::VERSION.into());
 
-    // Look for a newer release at start and every few hours (the window may stay open for
-    // days). The banner at the top shows "up to date" or an Update button.
+    // Look for a newer release at start and every 15 minutes (the window may stay open for
+    // days). A new version shows in the banner, as a Windows notification, and opens the
+    // "update ready" panel with its list of changes once.
     let pending = updates::Pending::default();
     let check_now = {
         let (weak, p) = (window.as_weak(), pending.clone());
-        move || {
+        move |manual: bool| {
             let (weak, p) = (weak.clone(), p.clone());
+            if manual {
+                if let Some(w) = weak.upgrade() {
+                    w.set_about_busy(true);
+                }
+            }
             updates::check(false, move |r| match r {
                 Ok(Some(a)) => {
                     let text = updates::ready_text(&a);
-                    let version = a.version.clone();
-                    *p.lock().unwrap() = Some(a);
+                    let (version, changes) = (a.version.clone(), updates::changes_text(&a));
+                    updates::notify_once(&crate::common::get_app_name(), &a);
+                    let new = {
+                        let mut p = p.lock().unwrap();
+                        let new = p.as_ref().map(|old| old.version != a.version).unwrap_or(true);
+                        *p = Some(a);
+                        new
+                    };
                     let _ = weak.upgrade_in_event_loop(move |w| {
+                        w.set_about_busy(false);
                         if !w.get_update_busy() {
                             w.set_update_status(text.into());
                             w.set_update_version(version.into());
+                            w.set_update_changes(changes.into());
+                            if new {
+                                w.set_show_update(true);
+                            }
                         }
                     });
                 }
                 Ok(None) => {
-                    let _ = weak.upgrade_in_event_loop(|w| w.set_update_checked(true));
+                    let _ = weak.upgrade_in_event_loop(|w| {
+                        w.set_about_busy(false);
+                        w.set_update_checked(true);
+                        w.set_about_status("You have the latest version.".into());
+                    });
                 }
-                Err(_) => {}
+                Err(e) => {
+                    let _ = weak.upgrade_in_event_loop(move |w| {
+                        w.set_about_busy(false);
+                        w.set_about_status(format!("Could not check for updates: {e}").into());
+                    });
+                }
             });
         }
     };
-    check_now();
+    check_now(false);
     let update_timer = slint::Timer::default();
-    update_timer.start(slint::TimerMode::Repeated, UPDATE_CHECK_EVERY, check_now);
+    update_timer.start(slint::TimerMode::Repeated, updates::CHECK_EVERY, {
+        let check_now = check_now.clone();
+        move || check_now(false)
+    });
+    window.on_check_updates(move || check_now(true));
     let weak = window.as_weak();
     window.on_update_now(move || {
         let Some(w) = weak.upgrade() else { return };

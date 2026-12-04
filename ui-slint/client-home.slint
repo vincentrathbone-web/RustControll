@@ -1,7 +1,7 @@
 // RustControll client app: Home screen (first Slint window, R0).
 // Matches the "Client · Home" screen on the design canvas and prototype/src/client/App.tsx.
 
-import { Button, AboutSlint } from "std-widgets.slint";
+import { Button, AboutSlint, ScrollView } from "std-widgets.slint";
 import { Theme, Card, Label, IconButton } from "theme.slint";
 
 export component ClientHome inherits Window {
@@ -109,10 +109,10 @@ export component ClientHome inherits Window {
                 VerticalLayout {
                     alignment: center;
                     if root.update-version != "": Button {
-                        text: root.update-busy ? "Updating…" : "Update";
+                        text: root.update-busy ? "Updating…" : "See what's new";
                         primary: true;
                         enabled: !root.update-busy;
-                        clicked => { root.update-now(); }
+                        clicked => { root.show-update = true; }
                     }
                     if root.update-version == "" && root.can-install: Button {
                         text: "Install";
@@ -292,12 +292,12 @@ export component ClientHome inherits Window {
         }
 
         Text {
-            text: root.app-name + " " + root.version + " · Powered by RustDesk · Credits";
+            text: "About " + root.app-name + " · Version " + root.version + " · Check for updates";
             font-size: 11px;
-            color: Theme.muted;
+            color: Theme.accent;
             horizontal-alignment: center;
             accessible-role: button;
-            accessible-label: "Credits";
+            accessible-label: "About " + root.app-name;
             accessible-action-default => { root.show-credits = true; }
             TouchArea {
                 mouse-cursor: pointer;
@@ -312,7 +312,12 @@ export component ClientHome inherits Window {
     in property <bool> update-busy: false;
     // True once a check has run without finding a newer release.
     in property <bool> update-checked: false;
+    in property <string> update-changes: "";    // the new version's changes and fixes, one per line
+    in-out property <bool> show-update: false;  // the "update ready" panel (opened by the 15-minute check)
+    in property <string> about-status: "";      // result of "Check for updates" in About
+    in property <bool> about-busy: false;
     callback update-now();
+    callback check-updates();
 
     // ---------- TEMPORARY: Tools test (only set in tools-test builds) ----------
     in property <bool> tools-test: false;
@@ -445,7 +450,50 @@ export component ClientHome inherits Window {
             credits := VerticalLayout {
                 padding: 20px;
                 spacing: 10px;
-                Text { text: "Credits"; font-size: 17px; font-weight: 600; color: Theme.text; }
+                Text { text: "About " + root.app-name; font-size: 17px; font-weight: 600; color: Theme.text; }
+                Text { text: "Version " + root.version; font-size: 13px; color: Theme.muted; }
+                Text { text: "Made by " + root.company + " · " + root.phone; font-size: 13px; color: Theme.text; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 14px;
+                    Text {
+                        text: root.email; font-size: 13px; color: Theme.accent;
+                        accessible-role: button; accessible-action-default => { root.open-link("mailto:" + root.email); }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.open-link("mailto:" + root.email); } }
+                    }
+                    Text {
+                        text: root.website; font-size: 13px; color: Theme.accent;
+                        accessible-role: button; accessible-action-default => { root.open-link("https://" + root.website); }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.open-link("https://" + root.website); } }
+                    }
+                    Rectangle { }
+                }
+                Text {
+                    text: "Source code: github.com/vincentrathbone-web/RustControll"; font-size: 13px; color: Theme.accent; wrap: word-wrap;
+                    accessible-role: button; accessible-action-default => { root.open-link("https://github.com/vincentrathbone-web/RustControll"); }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.open-link("https://github.com/vincentrathbone-web/RustControll"); } }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: root.update-version != "" ? "Version " + root.update-version + " is ready."
+                            : root.about-busy ? "Checking…"
+                            : root.about-status;
+                        font-size: 13px; color: Theme.muted; wrap: word-wrap;
+                        vertical-alignment: center; horizontal-stretch: 1;
+                    }
+                    if root.update-version == "": Button {
+                        text: "Check for updates";
+                        enabled: !root.about-busy;
+                        clicked => { root.check-updates(); }
+                    }
+                    if root.update-version != "": Button {
+                        text: "See what's new";
+                        primary: true;
+                        clicked => { root.show-credits = false; root.show-update = true; }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.line; }
+                Text { text: "Credits"; font-size: 15px; font-weight: 600; color: Theme.text; }
                 Text {
                     wrap: word-wrap;
                     font-size: 13px;
@@ -462,6 +510,49 @@ export component ClientHome inherits Window {
                 HorizontalLayout {
                     alignment: end;
                     Button { text: "Close"; clicked => { root.show-credits = false; } }
+                }
+            }
+        }
+    }
+    // ---------- Update ready (15-minute check, or "See what's new") ----------
+    if root.show-update && root.update-version != "": Rectangle {
+        background: #00000059;
+        TouchArea { }
+        Card {
+            x: 20px;
+            width: parent.width - 40px;
+            height: upd.preferred-height;
+            y: (parent.height - self.height) / 2;
+            upd := VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Text { text: "Version " + root.update-version + " is ready"; font-size: 17px; font-weight: 600; color: Theme.text; }
+                Text { text: "You have version " + root.version + ". What is new and fixed:"; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                Rectangle {
+                    height: min(changes.preferred-height, 260px);
+                    border-radius: 8px;
+                    background: Theme.bg;
+                    ScrollView {
+                        changes := VerticalLayout {
+                            padding: 10px;
+                            Text { text: root.update-changes; wrap: word-wrap; font-size: 13px; color: Theme.text; }
+                        }
+                    }
+                }
+                Text {
+                    text: root.update-busy ? "Downloading the new version… Windows may ask for permission." : root.update-status;
+                    font-size: 12px; color: Theme.muted; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    Button { text: "Later"; clicked => { root.show-update = false; } }
+                    Button {
+                        text: root.update-busy ? "Updating…" : "Update now";
+                        primary: true;
+                        enabled: !root.update-busy;
+                        clicked => { root.update-now(); }
+                    }
                 }
             }
         }

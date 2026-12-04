@@ -1,11 +1,14 @@
 // RustControll client app: incoming connection window (R1).
 // Shown in RustDesk's connection-manager process (`--cm`).
-// Two states, matching the "Client · Accept" and "Client · Connected" screens on the design
-// canvas and prototype/src/client/App.tsx:
-//   ask:       "<admin> wants to connect", three permission switches, Deny / Accept
-//   connected: green banner + timer, "Allowed" chips (tap to turn off), chat, Disconnect
+// Two states:
+//   ask:       "<admin> wants to connect", what they will be able to do, Deny / Accept.
+//              No permission switches: after Accept everything is allowed (a switch left off
+//              would only leave the support person stuck without knowing why).
+//   connected: one window. A top bar (who, timer, Messages, Disconnect), the Tools page
+//              filling the rest, and a slim chat drawer on the right that opens when a
+//              message arrives or Messages is pressed.
 
-import { Switch, LineEdit, ListView } from "std-widgets.slint";
+import { LineEdit, ListView } from "std-widgets.slint";
 import { Theme, Card, Label, BigButton } from "theme.slint";
 
 export struct ChatMsg {
@@ -14,57 +17,6 @@ export struct ChatMsg {
 }
 
 export enum ConnState { ask, connected }
-
-component PermRow inherits Rectangle {
-    in property <string> label;
-    in property <string> hint;
-    in-out property <bool> on;
-    callback toggled(bool);
-    height: 52px;
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        spacing: 12px;
-        VerticalLayout {
-            alignment: center;
-            Text { text: root.label; font-size: 15px; color: Theme.text; }
-            Text { text: root.hint; font-size: 12px; color: Theme.muted; }
-        }
-        Rectangle { }
-        VerticalLayout {
-            alignment: center;
-            Switch {
-                accessible-label: root.label;
-                checked <=> root.on;
-                toggled => { root.toggled(self.checked); }
-            }
-        }
-    }
-}
-
-// "Allowed" chip in the connected state: tap to turn that permission off (or back on).
-component Chip inherits Rectangle {
-    in property <string> text;
-    in property <bool> on;
-    callback clicked();
-    height: 28px;
-    width: label.preferred-width + 16px;
-    border-radius: 14px;
-    background: on ? Theme.green-bg : #ececf0;
-    border-width: 1px;
-    border-color: on ? Theme.green : Theme.line;
-    accessible-role: checkbox;
-    accessible-checked: on;
-    accessible-label: text;
-    accessible-action-default => { clicked(); }
-    label := Text {
-        text: root.on ? "✓ " + root.text : root.text + ": off";
-        font-size: 12px;
-        color: root.on ? #1e7a35 : Theme.muted;
-        horizontal-alignment: center;
-    }
-    TouchArea { clicked => { root.clicked(); } }
-}
 
 export component ClientConnection inherits Window {
     // Title bar and taskbar icon (the exe icon alone does not reach Slint windows).
@@ -76,31 +28,34 @@ export component ClientConnection inherits Window {
     in property <string> peer-id: "";
     in property <ConnState> state: ConnState.ask;
     in property <string> elapsed: "0:00";
-    in-out property <bool> perm-keyboard: true;
-    in-out property <bool> perm-file: true;
-    in-out property <bool> perm-clipboard: true;
     in property <[ChatMsg]> messages: [];
+    // Chat drawer: opens by itself for the first message; once the customer hides it, new
+    // messages only count up on the Messages button.
+    in-out property <bool> chat-open: false;
+    in-out property <bool> chat-dismissed: false;
+    in-out property <int> unread: 0;
 
     callback accept();
     callback deny();
     callback disconnect();
     callback send-chat(string);
-    // name is RustDesk's permission name: "keyboard", "file" or "clipboard".
-    callback permission-changed(string, bool);
 
-    // Tools pane (src/slint_ui/tools_pane.rs): a web page shown on the right while connected.
+    // Tools (src/slint_ui/tools_pane.rs): a web page under the top bar while connected.
     in property <bool> tools-available: false;
     in-out property <bool> tools-open: false;
     in property <string> tools-error: "";
-    callback toggle-tools();
-    out property <length> pane-width: 460px;
-    property <length> main-width: root.width - (root.tools-open ? root.pane-width : 0px);
+    // Where the web page goes: the window minus these insets (read from Rust).
+    out property <length> tools-top: 64px;
+    out property <length> tools-right: root.chat-open ? root.chat-width : 0px;
+    property <length> chat-width: root.tools-available ? 320px : root.width;
+    property <bool> show-chat: root.chat-open || !root.tools-available;
+    property <length> main-width: root.width;
 
     title: app-name;
     preferred-width: 420px;
     preferred-height: 600px;
-    min-width: root.tools-open ? 360px + root.pane-width : 360px;
-    min-height: 520px;
+    min-width: root.state == ConnState.connected && root.tools-available ? 640px : 360px;
+    min-height: root.state == ConnState.connected && root.tools-available ? 480px : 520px;
     background: Theme.bg;
 
     property <string> who: peer-name != "" ? peer-name : company;
@@ -144,34 +99,20 @@ export component ClientConnection inherits Window {
             }
         }
 
-        Label { text: "ALLOW THEM TO"; }
+        Label { text: "IF YOU ACCEPT, THEY CAN"; }
         Card {
             VerticalLayout {
-                PermRow {
-                    label: "Mouse and keyboard";
-                    hint: "Control your computer";
-                    on <=> root.perm-keyboard;
-                    toggled(v) => { root.permission-changed("keyboard", v); }
-                }
-                Rectangle { height: 1px; background: Theme.line; }
-                PermRow {
-                    label: "Files";
-                    hint: "Send and receive files";
-                    on <=> root.perm-file;
-                    toggled(v) => { root.permission-changed("file", v); }
-                }
-                Rectangle { height: 1px; background: Theme.line; }
-                PermRow {
-                    label: "Copy and paste";
-                    hint: "Share the clipboard";
-                    on <=> root.perm-clipboard;
-                    toggled(v) => { root.permission-changed("clipboard", v); }
-                }
+                padding: 16px;
+                spacing: 8px;
+                Text { text: "•  See your screen"; font-size: 15px; color: Theme.text; }
+                Text { text: "•  Use your mouse and keyboard"; font-size: 15px; color: Theme.text; }
+                Text { text: "•  Send and receive files"; font-size: 15px; color: Theme.text; }
+                Text { text: "•  Copy and paste between your PCs"; font-size: 15px; color: Theme.text; }
             }
         }
 
         Text {
-            text: "They will see your screen. You can disconnect at any time.";
+            text: "You can disconnect at any time.";
             font-size: 13px;
             color: Theme.muted;
             wrap: word-wrap;
@@ -186,23 +127,18 @@ export component ClientConnection inherits Window {
         }
     }
 
-    // ---------- Connected ----------
-    if root.state == ConnState.connected: VerticalLayout {
-        x: 0;
-        width: root.main-width;
-        height: root.height;
-        padding: 16px;
-        spacing: 12px;
-
+    // ---------- Connected: one window ----------
+    if root.state == ConnState.connected: Rectangle {
+        // Top bar: who, timer, Messages, Disconnect.
         Rectangle {
-            height: 56px;
-            border-radius: 12px;
-            background: Theme.green-bg;
-            border-width: 1px;
-            border-color: Theme.green;
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.tools-top;
+            background: Theme.card;
             HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 14px;
+                padding-left: 16px;
+                padding-right: 12px;
                 spacing: 10px;
                 VerticalLayout {
                     alignment: center;
@@ -210,53 +146,82 @@ export component ClientConnection inherits Window {
                 }
                 VerticalLayout {
                     alignment: center;
-                    Text { text: "Connected to " + root.who; font-size: 15px; font-weight: 600; color: Theme.text; }
-                    Text { text: "They can see your screen"; font-size: 12px; color: Theme.muted; }
+                    horizontal-stretch: 1;
+                    Text { text: "Connected to " + root.who; font-size: 15px; font-weight: 600; color: Theme.text; overflow: elide; }
+                    Text { text: "They can see your screen · " + root.elapsed; accessible-label: "Connected for " + root.elapsed; font-size: 12px; color: Theme.muted; }
                 }
-                Rectangle { }
-                Text {
-                    text: root.elapsed;
-                    accessible-label: "Connected for " + root.elapsed;
-                    font-size: 15px;
-                    font-weight: 600;
-                    color: Theme.text;
-                    vertical-alignment: center;
+                if root.tools-available: VerticalLayout {
+                    alignment: center;
+                    BigButton {
+                        width: 150px;
+                        text: root.chat-open ? "Hide messages"
+                            : root.unread > 0 ? "Messages (" + root.unread + ")"
+                            : "Messages";
+                        primary: !root.chat-open && root.unread > 0;
+                        clicked => {
+                            root.chat-open = !root.chat-open;
+                            root.chat-dismissed = !root.chat-open;
+                            root.unread = 0;
+                        }
+                    }
                 }
+                VerticalLayout {
+                    alignment: center;
+                    BigButton { width: 130px; text: "Disconnect"; danger: true; clicked => { root.disconnect(); } }
+                }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        }
+
+        // Behind the web page: only seen while it loads, or if WebView2 is missing.
+        if root.tools-available: Rectangle {
+            x: 0;
+            y: root.tools-top;
+            width: root.width - root.tools-right;
+            height: root.height - root.tools-top;
+            background: Theme.bg;
+            Text {
+                x: 24px;
+                width: parent.width - 48px;
+                text: root.tools-error != "" ? root.tools-error : "Opening the tools…";
+                font-size: 13px;
+                color: Theme.muted;
+                wrap: word-wrap;
+                horizontal-alignment: center;
             }
         }
 
-        HorizontalLayout {
-            spacing: 6px;
-            alignment: start;
-            Text { text: "Allowed:"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
-            Chip {
-                text: "Mouse and keyboard";
-                on: root.perm-keyboard;
-                clicked => { root.perm-keyboard = !root.perm-keyboard; root.permission-changed("keyboard", root.perm-keyboard); }
-            }
-            Chip {
-                text: "Files";
-                on: root.perm-file;
-                clicked => { root.perm-file = !root.perm-file; root.permission-changed("file", root.perm-file); }
-            }
-            Chip {
-                text: "Copy and paste";
-                on: root.perm-clipboard;
-                clicked => { root.perm-clipboard = !root.perm-clipboard; root.permission-changed("clipboard", root.perm-clipboard); }
-            }
-        }
-
-        Card {
-            vertical-stretch: 1;
+        // Chat drawer (the whole area in the admin app's own window, which has no tools).
+        if root.show-chat: Rectangle {
+            x: root.width - root.chat-width;
+            y: root.tools-top;
+            width: root.chat-width;
+            height: root.height - root.tools-top;
+            background: Theme.card;
+            Rectangle { x: 0; width: 1px; background: Theme.line; }
             VerticalLayout {
-                padding: 10px;
+                padding: 12px;
                 spacing: 8px;
+                HorizontalLayout {
+                    Text { text: "Messages"; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                    Rectangle { }
+                    if root.tools-available: Text {
+                        text: "×";
+                        font-size: 20px;
+                        color: Theme.muted;
+                        accessible-role: button;
+                        accessible-label: "Hide messages";
+                        accessible-action-default => { root.chat-open = false; root.chat-dismissed = true; }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.chat-open = false; root.chat-dismissed = true; } }
+                    }
+                }
                 if root.messages.length == 0: Text {
                     text: "Messages from " + root.who + " show here.";
                     font-size: 13px;
                     color: Theme.muted;
                     horizontal-alignment: center;
                     vertical-alignment: center;
+                    wrap: word-wrap;
                     vertical-stretch: 1;
                 }
                 if root.messages.length > 0: ListView {
@@ -268,7 +233,7 @@ export component ClientConnection inherits Window {
                         Rectangle {
                             border-radius: 14px;
                             background: m.mine ? Theme.bubble-me : Theme.bubble-them;
-                            max-width: 280px;
+                            max-width: 240px;
                             HorizontalLayout {
                                 padding: 8px;
                                 padding-left: 12px;
@@ -304,34 +269,6 @@ export component ClientConnection inherits Window {
                     }
                 }
             }
-        }
-
-        HorizontalLayout {
-            spacing: 12px;
-            if root.tools-available: BigButton {
-                text: root.tools-open ? "Hide tools" : "Tools";
-                clicked => { root.toggle-tools(); }
-            }
-            BigButton { text: "Disconnect"; danger: true; clicked => { root.disconnect(); } }
-        }
-    }
-
-    // Behind the web view: only seen while it loads, or if WebView2 is missing.
-    if root.tools-open: Rectangle {
-        x: root.main-width;
-        y: 0;
-        width: root.pane-width;
-        height: root.height;
-        background: Theme.bg;
-        Rectangle { x: 0; width: 1px; background: Theme.line; }
-        Text {
-            x: 24px;
-            width: parent.width - 48px;
-            text: root.tools-error != "" ? root.tools-error : "Opening the tools…";
-            font-size: 13px;
-            color: Theme.muted;
-            wrap: word-wrap;
-            horizontal-alignment: center;
         }
     }
 }

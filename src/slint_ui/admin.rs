@@ -2,7 +2,7 @@
 //! Double-clicking a tile starts a remote session in its own process (`--connect <id>`).
 
 use super::{
-    format_id, initial, updates, AdminDevices, CustomerGroup, CustomerItem, DeviceDetail, DeviceTile,
+    format_id, initial, open_link, updates, AdminDevices, CustomerGroup, CustomerItem, DeviceDetail, DeviceTile,
     SessionRow,
 };
 use crate::admin_store::{
@@ -228,27 +228,45 @@ fn export_changed(w: &AdminDevices, st: &State) {
     w.set_export_done("".into());
 }
 
-fn start_update_check(w: &AdminDevices, pending: &updates::Pending) {
-    w.set_update_busy(true);
+/// `manual`: the user pressed "Check for updates" (shows "Checking…"); the 15-minute check
+/// runs quietly.
+fn start_update_check(w: &AdminDevices, pending: &updates::Pending, manual: bool) {
+    if manual {
+        w.set_update_busy(true);
+    }
     let (weak, p) = (w.as_weak(), pending.clone());
     updates::check(true, move |r| {
-        let (version, text) = match r {
+        let (version, text, changes, new) = match r {
             Ok(Some(a)) => {
                 let t = format!(
                     "Version {} is ready. Close any open session windows before you update.",
                     a.version
                 );
-                let v = a.version.clone();
-                *p.lock().unwrap() = Some(a);
-                (v, t)
+                let (v, c) = (a.version.clone(), updates::changes_text(&a));
+                updates::notify_once(&crate::common::get_app_name(), &a);
+                let mut p = p.lock().unwrap();
+                let new = p.as_ref().map(|old| old.version != a.version).unwrap_or(true);
+                *p = Some(a);
+                (v, t, c, new)
             }
-            Ok(None) => (String::new(), "You have the latest version.".to_owned()),
-            Err(e) => (String::new(), format!("Could not check for updates: {e}")),
+            Ok(None) => (String::new(), "You have the latest version.".to_owned(), String::new(), false),
+            Err(e) => (String::new(), format!("Could not check for updates: {e}"), String::new(), false),
         };
         let _ = weak.upgrade_in_event_loop(move |w| {
-            w.set_update_busy(false);
+            if manual {
+                w.set_update_busy(false);
+            }
+            // A failed background check keeps an update that was already found.
+            if version.is_empty() && !w.get_update_version().is_empty() && text.starts_with("Could not") {
+                return;
+            }
             w.set_update_version(version.into());
             w.set_update_status(text.into());
+            w.set_update_changes(changes.into());
+            // A newly found version opens the "update ready" window once.
+            if new {
+                w.set_show_update(true);
+            }
         });
     });
 }
@@ -540,13 +558,26 @@ pub fn run() -> Result<(), slint::PlatformError> {
     });
 
     w.set_version(crate::rustcontroll::VERSION.into());
+    w.on_open_link(|url| open_link(&url));
     let pending = updates::Pending::default();
-    start_update_check(&w, &pending);
+    start_update_check(&w, &pending, false);
+    // Look again every 15 minutes (the app may stay open all day).
+    let update_timer = slint::Timer::default();
+    update_timer.start(slint::TimerMode::Repeated, updates::CHECK_EVERY, {
+        let (weak, p) = (w.as_weak(), pending.clone());
+        move || {
+            if let Some(w) = weak.upgrade() {
+                if !w.get_update_busy() {
+                    start_update_check(&w, &p, false);
+                }
+            }
+        }
+    });
 
     let (weak, p) = (w.as_weak(), pending.clone());
     w.on_check_updates(move || {
         if let Some(w) = weak.upgrade() {
-            start_update_check(&w, &p);
+            start_update_check(&w, &p, true);
         }
     });
 

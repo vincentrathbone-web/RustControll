@@ -35,8 +35,10 @@ use wry::{
     NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows,
 };
 
-/// Width of the pane in logical pixels (matches `pane-width` in client-connection.slint).
-const PANE_WIDTH: f32 = 460.0;
+/// Size of the connection window while the tools show (logical pixels).
+const TOOLS_SIZE: (f32, f32) = (940.0, 660.0);
+/// Size of the window while it asks for Accept (matches client-connection.slint).
+const ASK_SIZE: (f32, f32) = (420.0, 600.0);
 const PAGE: &str = include_str!("../../ui-slint/tools-pane.html");
 
 struct View {
@@ -70,6 +72,8 @@ static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
 /// TEMPORARY: set when the Home window's test window opens (tools-test builds only), so tools
 /// may run without a connection.
 static LOCAL_TEST: AtomicBool = AtomicBool::new(false);
+/// False in the connection window: the tools are its main part and have no × button.
+static CLOSABLE: AtomicBool = AtomicBool::new(true);
 
 const NO_WEBVIEW: &str =
     "The tools pane needs Microsoft Edge WebView2, which is missing or broken on this PC.";
@@ -96,46 +100,44 @@ fn send_error(scope: &str, id: &str, msg: impl ToString) {
     send(json!({ "t": "error", "for": scope, "id": id, "msg": msg.to_string() }));
 }
 
-/// Hooks the Tools button up. Only the client shows it (not the admin app's own window).
+/// Only the client has the tools (not the admin app's own connection window).
 pub fn wire(w: &ClientConnection) {
     w.set_tools_available(cfg!(not(feature = "admin")));
-    let weak = w.as_weak();
-    w.on_toggle_tools(move || {
-        let Some(w) = weak.upgrade() else { return };
-        if w.get_tools_open() {
-            close(&w);
-        } else {
-            open(&w);
-        }
-    });
 }
 
-fn open(w: &ClientConnection) {
-    if !super::cm::is_connected() {
+/// Shows the tools in the connection window once the customer accepts: they fill the window
+/// under its top bar, next to the chat drawer when that is open.
+pub fn open(w: &ClientConnection) {
+    if !w.get_tools_available() || w.get_tools_open() || !super::cm::is_connected() {
         return;
     }
+    CLOSABLE.store(false, Ordering::SeqCst);
+    send(json!({ "t": "mode", "closable": false }));
     let win = w.window();
-    let size = win.size().to_logical(win.scale_factor());
     w.set_tools_open(true);
     if !win.is_maximized() {
-        win.set_size(LogicalSize::new(size.width + PANE_WIDTH, size.height));
+        let size = win.size().to_logical(win.scale_factor());
+        win.set_size(LogicalSize::new(
+            size.width.max(TOOLS_SIZE.0),
+            size.height.max(TOOLS_SIZE.1),
+        ));
     }
     let weak = w.as_weak();
-    let on_close = move || {
-        if let Some(w) = weak.upgrade() {
-            close(&w);
-        }
+    let area = move || {
+        weak.upgrade()
+            .map(|w| (w.get_tools_top(), w.get_tools_right()))
+            .unwrap_or((0.0, 0.0))
     };
-    if let Err(msg) = show(w, Some(PANE_WIDTH), on_close) {
+    if let Err(msg) = show(w, area, || {}) {
         w.set_tools_error(msg.into());
     }
 }
 
-/// Shows the web view in `w` (making it the first time) on the right-hand `width` logical pixels,
-/// or over the whole window when `None`, and keeps it there.
+/// Shows the web view in `w` (making it the first time) and keeps it in the window minus the
+/// `area()` insets (top, right; logical pixels).
 fn show<T: ComponentHandle + 'static>(
     w: &T,
-    width: Option<f32>,
+    area: impl Fn() -> (f32, f32) + 'static,
     on_close: impl Fn() + 'static,
 ) -> Result<(), &'static str> {
     if VIEW.with(|v| v.borrow().is_none()) {
@@ -152,12 +154,12 @@ fn show<T: ComponentHandle + 'static>(
             let _ = v.webview.set_visible(true);
         }
     });
-    place(w.window(), width);
+    place(w.window(), area());
     let weak = w.as_weak();
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(150), move || {
         if let Some(w) = weak.upgrade() {
-            place(w.window(), width);
+            place(w.window(), area());
         }
     });
     PLACER.with(|p| *p.borrow_mut() = Some(timer));
@@ -204,12 +206,12 @@ fn attach_test(weak: slint::Weak<super::ToolsTest>, tries: u32) {
             let _ = tw.hide();
         }
     };
-    if let Err(msg) = show(&tw, None, on_close) {
+    if let Err(msg) = show(&tw, || (0.0, 0.0), on_close) {
         tw.set_tools_error(msg.into());
     }
 }
 
-/// Hides the pane and makes the window narrow again.
+/// Hides the tools and makes the window small again (a new connection asks for Accept).
 pub fn close(w: &ClientConnection) {
     if !w.get_tools_open() {
         return;
@@ -224,31 +226,30 @@ pub fn close(w: &ClientConnection) {
     });
     let win = w.window();
     if !win.is_maximized() {
-        let size = win.size().to_logical(win.scale_factor());
-        win.set_size(LogicalSize::new((size.width - PANE_WIDTH).max(360.0), size.height));
+        win.set_size(LogicalSize::new(ASK_SIZE.0, ASK_SIZE.1));
     }
 }
 
-/// Keeps the web view on the right-hand `width` logical pixels of the window, or all of it when
-/// `None` (it is a child window, so it does not follow Slint's layout by itself).
-fn place(win: &slint::Window, width: Option<f32>) {
+/// Keeps the web view in the window minus the `top` and `right` insets (logical pixels). It is
+/// a child window, so it does not follow Slint's layout by itself.
+fn place(win: &slint::Window, (top, right): (f32, f32)) {
     let size = win.size();
-    let pane = width
-        .map_or(size.width, |w| (w * win.scale_factor()).round() as u32)
-        .min(size.width);
-    let x = size.width - pane;
+    let scale = win.scale_factor();
+    let top = ((top * scale).round() as u32).min(size.height);
+    let right = ((right * scale).round() as u32).min(size.width);
+    let (width, height) = (size.width - right, size.height - top);
     VIEW.with(|v| {
         let mut v = v.borrow_mut();
         let Some(v) = v.as_mut() else { return };
-        if v.bounds == Some((x, pane, size.height)) {
+        if v.bounds == Some((top, width, height)) {
             return;
         }
         let r = v.webview.set_bounds(Rect {
-            position: PhysicalPosition::new(x as i32, 0).into(),
-            size: PhysicalSize::new(pane, size.height).into(),
+            position: PhysicalPosition::new(0, top as i32).into(),
+            size: PhysicalSize::new(width, height).into(),
         });
         if r.is_ok() {
-            v.bounds = Some((x, pane, size.height));
+            v.bounds = Some((top, width, height));
         }
     });
 }
@@ -289,7 +290,10 @@ fn on_message(on_close: &dyn Fn(), body: &str) {
     };
     let id = msg["id"].as_str().unwrap_or("").to_owned();
     match msg["t"].as_str().unwrap_or("") {
-        "ready" => load(false),
+        "ready" => {
+            send(json!({ "t": "mode", "closable": CLOSABLE.load(Ordering::SeqCst) }));
+            load(false)
+        }
         "refresh" => load(true),
         "script" => show_script(id),
         "list" => fill_list(id),

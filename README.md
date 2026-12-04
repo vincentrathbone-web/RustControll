@@ -64,6 +64,14 @@ There are two apps, built from this one repo:
 - ❌ The mouse on the customer's second or third screen.
 - ❌ The Tools that change the PC (activation, repairs, resets, Office, editions, Defender turn-on, Store apps, McAfee). Clear the DNS cache is the only one tested.
 
+### Written for 0.7.0, not built or tested yet
+
+- ❌ About button in the admin app (maker, version, GitHub link, Check for updates) and a fuller About in the client.
+- ❌ Update check every 15 minutes in both apps, with a Windows notification and a list of what is new before updating.
+- ❌ Accept window that comes to the front, with no permission switches (Accept allows everything).
+- ❌ One connection window: Tools fill it, chat is a slim drawer.
+- ❌ Fix buttons on tool results, and new tools for Windows, driver and Store app updates and disk clean-up.
+
 ### Not built yet
 
 - ❌ A pilot with real customers.
