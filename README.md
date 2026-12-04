@@ -17,7 +17,7 @@ There are two apps, built from this one repo:
 - Releases: https://github.com/vincentrathbone-web/RustControll/releases
 - Screens: [docs/screens/](docs/screens/)
 
-> **Status:** latest release [0.6.0](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.6.0) (adds the Tools pane, for testing on a test PC). Not yet given to customers. Everything below marked ✅ was tested live, mostly on **one PC** (admin and client side by side). Mouse and keyboard, copy and paste, and a full session were also tested between two real PCs.
+> **Status:** latest release [0.6.2](https://github.com/vincentrathbone-web/RustControll/releases/tag/v0.6.2) (the admin app comes as a setup and updates itself; the client has the Tools pane). Not yet given to customers. Everything below marked ✅ was tested live, mostly on **one PC** (admin and client side by side). Mouse and keyboard, copy and paste, and a full session were also tested between two real PCs.
 
 ## Features
 
@@ -50,6 +50,7 @@ There are two apps, built from this one repo:
 - ✅ CSV export for invoicing: by customer and period (this month, last month, this year, all time). Opens cleanly in Excel. "Open the folder" shows it in File Explorer.
 - ✅ Remove device (asks first).
 - ✅ About box with version, update check, credits and source link.
+- ✅ **Setup** (`RustControllAdmin-Setup.exe`): installs to Program Files with Start menu and desktop shortcuts and an uninstall entry in the Apps list. Update installs the new setup after one Windows prompt and reopens the app. Uninstall keeps the device list. Tested silent install, update, uninstall and reinstall; the setup's own pages are not tested yet.
 
 ### Both apps
 

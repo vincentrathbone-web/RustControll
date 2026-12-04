@@ -2,6 +2,12 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-04 16:05
+
+- New: Version 0.6.2 of the support app.
+- Fixed: The update prompt now appears in front of you.
+- Fixed: The support app reopens by itself after updating.
+
 ## 2026-12-04 14:39
 
 - New: Version 0.6.1 of the support app comes as a setup.
