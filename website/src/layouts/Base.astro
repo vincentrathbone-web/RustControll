@@ -58,7 +58,7 @@ const links = [
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((j) => {
         const mb = (b) => Math.round(b / 1048576) + ' MB';
-        const asset = { client: (n) => n === 'RustControll.exe', msix: (n) => n.endsWith('.msix'), admin: (n) => n === 'RustControllAdmin.exe' };
+        const asset = { client: (n) => n === 'RustControll.exe', msix: (n) => n.endsWith('.msix'), admin: (n) => n === 'RustControllAdmin-Setup.exe' || n === 'RustControllAdmin.exe' };
         const found = {};
         for (const [k, test] of Object.entries(asset)) found[k] = j.assets.find((a) => test(a.name));
         const v = j.tag_name.replace(/^v/, '');

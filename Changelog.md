@@ -2,6 +2,14 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-04 14:39
+
+- New: Version 0.6.1 of the support app comes as a setup.
+- New: Start menu and desktop shortcuts for the support app.
+- New: Uninstall the support app from Windows' Apps list.
+- Improved: Support app updates install themselves after one Windows prompt.
+- Improved: Your devices and customers are kept after updates.
+
 ## 2026-12-04 13:57
 
 - New: Version 0.6.0, ready for testing on other PCs.

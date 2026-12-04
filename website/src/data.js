@@ -11,7 +11,7 @@ const fallback = {
   version: '0.5.2',
   client: { name: 'RustControll.exe', size: '48 MB' },
   msix: { name: 'RustControll-0.5.2.msix', size: '22 MB' },
-  admin: { name: 'RustControllAdmin.exe', size: '50 MB' },
+  admin: { name: 'RustControllAdmin-Setup.exe', size: '14 MB' },
 };
 
 export const mb = (bytes) => `${Math.round(bytes / 1048576)} MB`;
@@ -24,7 +24,7 @@ export function parseRelease(json) {
     version: json.tag_name.replace(/^v/, ''),
     client: pick(find((n) => n === 'RustControll.exe')),
     msix: pick(find((n) => n.endsWith('.msix'))),
-    admin: pick(find((n) => n === 'RustControllAdmin.exe')),
+    admin: pick(find((n) => n === 'RustControllAdmin-Setup.exe' || n === 'RustControllAdmin.exe')),
   };
 }
 

@@ -4,7 +4,8 @@
 //!     Makes a new key. Keep the secret file safe and out of the repo; put the printed
 //!     public key into UPDATE_PUB_KEY in src/rustcontroll/update.rs.
 //! release-sign sign <secret-file> <version> <client.exe> <admin.exe> <out-dir> [notes]
-//!     Copies both exes into <out-dir> as RustControll.exe and RustControllAdmin.exe, writes update.json
+//!     Copies the client into <out-dir> as RustControll.exe and the admin file under its own name
+//!     (the admin setup, RustControllAdmin-Setup.exe, since 0.6.1), writes update.json
 //!     and update.json.sig there. Upload all four files to the GitHub release.
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -55,7 +56,12 @@ fn main() {
                 serde_json::json!({ "name": name, "sha256": sha256_hex(&dest) })
             };
             let client = entry(&args[3], "RustControll.exe".to_owned());
-            let admin = entry(&args[4], "RustControllAdmin.exe".to_owned());
+            let admin_name = Path::new(&args[4])
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_else(|| die("Bad admin file name"))
+                .to_owned();
+            let admin = entry(&args[4], admin_name);
             let manifest = serde_json::json!({
                 "version": version,
                 "client": client,

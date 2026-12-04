@@ -453,9 +453,10 @@ Needs the user:
 
 **How to make a release (manual, Actions are off)**
 - Rebuild `tools/release-sign` first (`cargo build --release` in that folder): an old copy named the files `RustControll-<ver>.exe`, which the installer does not recognise.
-1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`cargo build --release --features slint`) and copy `target\release\rustdesk.exe` to `RustControll.exe`. Then build the admin (`--features admin`) and copy it to `RustControllAdmin.exe`. Optional: `tools/make-msix.ps1` for the MSIX.
-2. `tools\release-sign\target\release\release-sign.exe sign D:\Tools\rc-signing\update-key.secret <version> <client.exe> <admin.exe> <out-dir> "<notes>"`
-3. Create a GitHub release tagged `v<version>` and upload all four files from `<out-dir>` (two exes, `update.json`, `update.json.sig`).
+1. Bump `VERSION` in `src/rustcontroll.rs`. Build the client (`cargo build --release --features slint`) and copy `target\release\rustdesk.exe` to `RustControll.exe`. Then build the admin (`--features admin`) and copy it to `RustControllAdmin.exe`.
+2. Since 0.6.1 the admin app ships only as a setup (user's choice, 4 Dec 2026): `pwsh tools/make-admin-setup.ps1 -Exe <dir>\RustControllAdmin.exe -Version <version> -Out <dir>` makes `RustControllAdmin-Setup.exe` (NSIS from `D:\Dev\toolshed\nsis`).
+3. `tools\release-sign\target\release\release-sign.exe sign D:\Tools\rc-signing\update-key.secret <version> <client.exe> <dir>\RustControllAdmin-Setup.exe <dir>\signed "<notes>"` (the admin entry in `update.json` takes the given file's name). Then `tools/make-msix.ps1 -Exe <client.exe> -Version <version> -Out <dir>\signed`.
+4. Create a GitHub release tagged `v<version>` (`gh release create --repo vincentrathbone-web/RustControll`; plain `gh` picks the upstream repo) and upload the five files from `<dir>\signed`: `RustControll.exe`, `RustControllAdmin-Setup.exe`, the MSIX, `update.json`, `update.json.sig`. Then deploy the website if its download names changed.
 
 **Machine facts (30 Nov 2026)**
 - ℹ️ The local vcpkg build was started without `VCPKG_DEFAULT_HOST_TRIPLET=x64-windows-static` (CI sets it), so some libraries are also built for `x64-windows`. Slower, but harmless.

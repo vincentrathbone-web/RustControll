@@ -157,6 +157,10 @@ pub fn download(a: &Available) -> ResultType<Vec<u8>> {
 pub fn download_and_install(a: &Available) -> ResultType<()> {
     use std::os::windows::process::CommandExt;
     let exe = std::env::current_exe()?;
+    // The admin app comes as a setup (since 0.6.1): run the new one, it replaces any copy.
+    if cfg!(feature = "admin") {
+        return run_admin_setup(a, &exe);
+    }
     // Program Files needs admin rights and the service holds the exe: let the installer upgrade.
     use crate::rustcontroll::install;
     if install::is_installed_copy() {
@@ -193,9 +197,79 @@ pub fn download_and_install(a: &Available) -> ResultType<()> {
     Ok(())
 }
 
+/// Where the admin setup installs the admin app (tools/admin-setup/admin-setup.nsi).
+#[cfg(windows)]
+fn admin_installed_exe() -> std::path::PathBuf {
+    let program_files =
+        std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into());
+    std::path::PathBuf::from(program_files)
+        .join("RustControll Admin")
+        .join("RustControllAdmin.exe")
+}
+
+/// Admin app: downloads and checks the new setup, then a helper (outside this process, which
+/// must exit so its exe can be replaced) checks the setup's hash again, runs it quietly with
+/// admin rights (one UAC prompt) and opens the installed copy, or this copy again if Windows
+/// said No. The caller must exit right after this returns Ok.
+#[cfg(windows)]
+fn run_admin_setup(a: &Available, exe: &std::path::Path) -> ResultType<()> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let data = download(a)?;
+    let dir = std::env::temp_dir().join("RustControll-update");
+    std::fs::create_dir_all(&dir)?;
+    let setup = dir.join(&a.name);
+    std::fs::write(&setup, &data)?;
+    let script = admin_setup_script(&setup, &a.sha256, exe, &admin_installed_exe());
+    std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(script)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()?;
+    log::info!("Update {} downloaded; running its setup after exit", a.version);
+    Ok(())
+}
+
+fn admin_setup_script(
+    setup: &std::path::Path,
+    sha256: &str,
+    old: &std::path::Path,
+    new: &std::path::Path,
+) -> String {
+    let q = |p: &std::path::Path| p.display().to_string().replace('\'', "''");
+    let hash: String = sha256.chars().filter(char::is_ascii_hexdigit).collect();
+    format!(
+        "$s='{s}'; $o='{o}'; $n='{n}'; Start-Sleep 2; $ok=$false; \
+         if ((Get-FileHash -LiteralPath $s -Algorithm SHA256).Hash -eq '{hash}') {{ \
+         try {{ $p=Start-Process -FilePath $s -ArgumentList '/S' -Verb RunAs -Wait -PassThru; \
+         $ok=($p.ExitCode -eq 0) }} catch {{ }} }}; \
+         Remove-Item -LiteralPath $s -ErrorAction SilentlyContinue; \
+         if ($ok -and (Test-Path -LiteralPath $n)) {{ Start-Process -FilePath $n }} \
+         else {{ Start-Process -FilePath $o }}",
+        s = q(setup),
+        o = q(old),
+        n = q(new),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admin_setup_script_quotes_paths_and_checks_the_hash() {
+        use std::path::Path;
+        let s = admin_setup_script(
+            Path::new(r"C:\Users\o'neil\AppData\Local\Temp\RustControll-update\Setup.exe"),
+            "AB12;rm",
+            Path::new(r"D:\Tools\RustControllAdmin.exe"),
+            Path::new(r"C:\Program Files\RustControll Admin\RustControllAdmin.exe"),
+        );
+        assert!(s.contains(r"$s='C:\Users\o''neil\AppData"));
+        assert!(s.contains("-eq 'AB12'"));
+        assert!(s.contains("-ArgumentList '/S' -Verb RunAs"));
+        assert!(!s.contains(";rm"));
+    }
 
     #[test]
     fn compares_versions_numerically() {

@@ -106,6 +106,7 @@ ui-slint/                    the Slint screens and theme
 res/brand/                   logos; tools/make-icons.ps1 makes the exe and tray icons
 tools/release-sign/          signs a release (update.json + .sig)
 tools/make-msix.ps1          makes the unsigned MSIX
+tools/make-admin-setup.ps1   makes the admin app's setup (NSIS script in tools/admin-setup/)
 tools/live-test/             one-PC live test helpers
 website/                     public website (Astro): download, help guide, privacy, help.pdf
 prototype/                   the earlier TypeScript prototype (fake engine, browser tests)
