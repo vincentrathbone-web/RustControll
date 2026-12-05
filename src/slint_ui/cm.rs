@@ -15,15 +15,23 @@ use super::{format_clock, format_id, initial, ChatMsg, ClientConnection, ConnSta
 use crate::ui_cm_interface::{self as cm_if, Client, ConnectionManager, InvokeUiCM};
 use hbb_common::log;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
-use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
-#[cfg(windows)]
-use std::time::Duration;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{
+    atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering},
+    Mutex,
+};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// RustDesk's connection id of the connection on screen (0 = none yet).
+/// RustDesk's connection id of the connection on screen (0 = none, or the connection dropped
+/// and we are waiting for it to come back).
 static CURRENT: AtomicI32 = AtomicI32::new(0);
 /// When the current connection was accepted (unix seconds, 0 = not yet).
 static SINCE: AtomicU64 = AtomicU64::new(0);
+/// The support person's ID on screen, so a resumed session keeps its chat and timer.
+static PEER: Mutex<String> = Mutex::new(String::new());
+/// Counts drops, so an old wait doesn't close the window during a newer one.
+static WAIT_ROUND: AtomicU64 = AtomicU64::new(0);
+/// The customer pressed Disconnect: close at once instead of waiting for a reconnect.
+static ENDED_HERE: AtomicBool = AtomicBool::new(false);
 
 fn now_secs() -> u64 {
     SystemTime::now()
@@ -61,6 +69,11 @@ fn push_message(w: &ClientConnection, mine: bool, text: String) {
     }
 }
 
+/// How long the window waits for a dropped session; a little longer than the server lets it
+/// back in, so a late resume still finds the window.
+const RECONNECT_WAIT: Duration =
+    Duration::from_secs(crate::rustcontroll::resume::WINDOW.as_secs() + 2);
+
 /// Everything RustControll allows after Accept (there are no switches to turn them off).
 const PERMISSIONS: [&str; 3] = ["keyboard", "file", "clipboard"];
 
@@ -68,7 +81,8 @@ fn mark_connected(w: &ClientConnection) {
     if SINCE.load(Ordering::SeqCst) == 0 {
         SINCE.store(now_secs(), Ordering::SeqCst);
     }
-    w.set_elapsed(format_clock(0).into());
+    w.set_elapsed(format_clock(now_secs().saturating_sub(SINCE.load(Ordering::SeqCst))).into());
+    w.set_reconnecting(false);
     w.set_state(ConnState::Connected);
     #[cfg(windows)]
     {
@@ -121,10 +135,19 @@ impl InvokeUiCM for SlintCmHandler {
             client.peer_id,
             client.authorized
         );
-        let new = current() != client.id;
+        // The same support person came back after a drop and the server let them in
+        // without asking (crate::rustcontroll::resume): carry on with the same chat and clock.
+        // The old connection may not have noticed the drop yet, so `current()` can still be set.
+        let resumed = client.authorized
+            && SINCE.load(Ordering::SeqCst) > 0
+            && *PEER.lock().unwrap() == client.peer_id;
+        let new = !resumed && current() != client.id;
         CURRENT.store(client.id, Ordering::SeqCst);
+        *PEER.lock().unwrap() = client.peer_id.clone();
+        WAIT_ROUND.fetch_add(1, Ordering::SeqCst);
         if new {
             SINCE.store(0, Ordering::SeqCst);
+            ENDED_HERE.store(false, Ordering::SeqCst);
         }
         let (name, peer_id, authorized) =
             (client.name.clone(), client.peer_id.clone(), client.authorized);
@@ -154,10 +177,32 @@ impl InvokeUiCM for SlintCmHandler {
 
     fn remove_connection(&self, id: i32, close: bool) {
         log::info!("cm: connection {id} removed (close={close})");
-        if cm_if::get_clients_length() == 0 {
+        if cm_if::get_clients_length() != 0 {
+            return;
+        }
+        let accepted = SINCE.load(Ordering::SeqCst) > 0;
+        if !accepted || ENDED_HERE.load(Ordering::SeqCst) {
             // Last connection gone: close the window and end the --cm process.
             let _ = slint::quit_event_loop();
+            return;
         }
+        // An accepted session dropped without the customer ending it. Keep the window and
+        // wait a little: the server lets the same session back in without a new Accept.
+        CURRENT.store(0, Ordering::SeqCst);
+        let round = WAIT_ROUND.fetch_add(1, Ordering::SeqCst) + 1;
+        log::info!("cm: waiting {:?} for the session to come back", RECONNECT_WAIT);
+        let _ = self.window.upgrade_in_event_loop(move |w| {
+            w.set_reconnecting(true);
+            slint::Timer::single_shot(RECONNECT_WAIT, move || {
+                if WAIT_ROUND.load(Ordering::SeqCst) == round
+                    && current() == 0
+                    && cm_if::get_clients_length() == 0
+                {
+                    log::info!("cm: the session did not come back");
+                    let _ = slint::quit_event_loop();
+                }
+            });
+        });
     }
 
     fn new_message(&self, id: i32, text: String) {
@@ -203,6 +248,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
     window.on_disconnect(|| {
         let id = current();
         log::info!("cm: customer disconnected {id}");
+        ENDED_HERE.store(true, Ordering::SeqCst);
+        if id == 0 {
+            // Waiting for a dropped session: nothing to close, just stop waiting.
+            let _ = slint::quit_event_loop();
+            return;
+        }
         cm_if::close(id);
     });
     window.on_send_chat({

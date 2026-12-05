@@ -767,6 +767,7 @@ impl Connection {
                             if !conn.send_logon_response_and_keep_alive().await {
                                 break;
                             }
+                            crate::rustcontroll::resume::accepted(&conn.lr.my_id, conn.lr.session_id);
                             if conn.port_forward_socket.is_some() {
                                 break;
                             }
@@ -1280,6 +1281,7 @@ impl Connection {
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             try_stop_record_cursor_pos();
         }
+        if conn.authorized { crate::rustcontroll::resume::ended(&conn.lr.my_id, conn.lr.session_id); }
         conn.on_close("End", true).await;
         log::info!("#{} connection loop exited", id);
     }
@@ -2731,6 +2733,21 @@ impl Connection {
         false
     }
 
+    /// RustControll: a session the customer accepted dropped for a moment and the same admin
+    /// window is back (see `crate::rustcontroll::resume`). Let it in as if Accept was pressed.
+    async fn resume_without_accept(&mut self, peer_id: String, name: String) -> bool {
+        log::info!("resuming a recently accepted session without asking again");
+        self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::Click);
+        self.trusted_device = None;
+        self.require_2fa.take();
+        if !self.send_logon_response_and_keep_alive().await {
+            return false;
+        }
+        crate::rustcontroll::resume::accepted(&peer_id, self.lr.session_id);
+        self.try_start_cm(peer_id, name, true);
+        true
+    }
+
     fn is_recent_session(&mut self, tfa: bool) -> bool {
         SESSIONS
             .lock()
@@ -3116,6 +3133,9 @@ impl Connection {
                     {
                         return keep_alive;
                     }
+                }
+                if crate::rustcontroll::resume::may_resume(&lr.my_id, lr.session_id) {
+                    return self.resume_without_accept(lr.my_id, lr.my_name).await;
                 }
                 self.try_start_cm(lr.my_id, lr.my_name, false);
                 if hbb_common::get_version_number(&lr.version)
@@ -7146,6 +7166,7 @@ mod raii {
         }
 
         pub fn check_remove_session(conn_id: i32, key: SessionKey) {
+            crate::rustcontroll::resume::closed(&key.peer_id, key.session_id);
             let mut lock = SESSIONS.lock().unwrap();
             let contains = lock.contains_key(&key);
             if contains {

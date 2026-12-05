@@ -2,6 +2,14 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-05 18:30
+
+- Fixed: Typing, Enter and paste now work in command windows.
+- Fixed: Connecting to PCs on the same network now works.
+- Improved: A short network drop no longer ends the session.
+- Improved: Sessions come back within 20 seconds without a new Accept.
+- Improved: The customer sees "Connection lost" while reconnecting.
+
 ## 2026-12-05 12:00
 
 - New: Signed tool list now includes offline Windows activation (KMS extension and ZeroCID).

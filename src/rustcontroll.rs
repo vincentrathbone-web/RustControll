@@ -12,6 +12,7 @@ use hbb_common::config;
 pub mod device_info;
 #[cfg(windows)]
 pub mod install;
+pub mod resume;
 #[cfg(windows)]
 pub mod tools;
 #[cfg(windows)]

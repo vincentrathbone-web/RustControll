@@ -13,7 +13,10 @@ use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::{
     cell::RefCell,
     collections::BTreeSet,
-    sync::{atomic::AtomicUsize, Arc, Mutex, RwLock},
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, Mutex, RwLock,
+    },
 };
 
 // ---------- Pure helpers (unit-tested) ----------
@@ -456,6 +459,9 @@ struct Shared {
 pub struct FilesHandler {
     shared: Arc<Mutex<Shared>>,
     peer_id: Arc<Mutex<String>>,
+    /// Set true once the engine reports the connection is established; the relay watchdog
+    /// stands down when this flips.
+    connected: Arc<AtomicBool>,
 }
 
 impl FilesHandler {
@@ -512,7 +518,9 @@ impl InvokeUiSession for FilesHandler {
 
     fn set_displays(&self, _displays: &Vec<DisplayInfo>) {}
     fn set_platform_additions(&self, _data: &str) {}
-    fn on_connected(&self, _conn_type: ConnType) {}
+    fn on_connected(&self, _conn_type: ConnType) {
+        self.connected.store(true, Ordering::SeqCst);
+    }
     fn update_privacy_mode(&self) {}
 
     fn set_permission(&self, name: &str, value: bool) {
@@ -727,6 +735,25 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
         std::thread::spawn(move || {
             let round = s.connection_round_state.lock().unwrap().new_round();
             crate::ui_session_interface::io_loop(s, round);
+        });
+    }
+
+    // Same-network fallback: retry via the relay if the direct punch hasn't
+    // connected within 8 seconds (common when both PCs share one router).
+    if !force_relay {
+        let s = session.clone();
+        let h = handler.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            if !h.connected.load(Ordering::SeqCst) {
+                log::info!("File transfer still connecting after 8s; trying relay.");
+                h.status(
+                    "Connecting through the relay…".into(),
+                    "The direct route is slow or blocked, trying the relay server.".into(),
+                    false,
+                );
+                s.reconnect(true);
+            }
         });
     }
 

@@ -181,9 +181,12 @@ mod grab {
                 if key == rdev::Key::CapsLock || key == rdev::Key::NumLock {
                     return Some(event);
                 }
-                let mode = session.get_keyboard_mode();
+                // Legacy mode (named VK_* with modifier flags) is the most reliable path
+                // for console windows (CMD, PowerShell, Windows Terminal), where Map mode's
+                // raw scancodes can be swallowed. The Slint fallback path (`on_key`) also
+                // uses Legacy, so both paths now behave the same.
                 crate::keyboard::client::process_event_with_session(
-                    &mode, &event, None, &session, session_id,
+                    "legacy", &event, None, &session, session_id,
                 );
                 // Swallow presses so this PC doesn't act on them; let releases through so
                 // this PC never thinks a key is stuck.
@@ -208,7 +211,20 @@ pub struct SlintSessionHandler {
     shared: Arc<Mutex<Shared>>,
     frame_pending: Arc<AtomicBool>,
     peer_id: Arc<Mutex<String>>,
+    /// Set true as soon as the engine reports the connection is established, so the
+    /// same-network relay watchdog knows when to stand down.
+    connected: Arc<AtomicBool>,
+    /// When the current drop started, while we try to get the session back.
+    lost_at: Arc<Mutex<Option<std::time::Instant>>>,
+    /// Starts a new connection attempt (set in `run`).
+    retry: Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
 }
+
+/// How long the admin side keeps trying to get a dropped session back. The customer's PC lets
+/// the same session in without a new Accept for this long (`rustcontroll::resume::WINDOW`).
+const RECOVER_FOR: std::time::Duration = crate::rustcontroll::resume::WINDOW;
+/// Pause between attempts while recovering.
+const RECOVER_PAUSE: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl SlintSessionHandler {
     fn ui(&self, f: impl FnOnce(AdminSession) + Send + 'static) {
@@ -241,6 +257,75 @@ impl SlintSessionHandler {
             w.set_cursor_image(slint::Image::from_rgba8(c.pixels));
             w.set_cursor_visible(true);
         });
+    }
+
+    /// A connection error arrived. If the session was running and the error is one that may
+    /// pass (a drop or time-out, not a Disconnect on the other side), keep trying quietly for
+    /// `RECOVER_FOR` and return true so the error isn't shown yet.
+    fn recover(&self, msgtype: &str, title: &str, text: &str) -> bool {
+        if msgtype != "error" || title != "Connection Error" {
+            return false;
+        }
+        let lower = text.to_lowercase();
+        if lower.contains("manually") || lower.contains("not allowed") || lower.contains("mismatch") {
+            *self.lost_at.lock().unwrap() = None;
+            return false;
+        }
+        let started = {
+            let mut lost = self.lost_at.lock().unwrap();
+            match *lost {
+                Some(t) if t.elapsed() < RECOVER_FOR => t,
+                Some(_) => {
+                    *lost = None;
+                    return false;
+                }
+                None => {
+                    let was_running = self.connected.load(Ordering::SeqCst);
+                    if !was_running || !crate::client::check_if_retry(msgtype, title, text, false) {
+                        return false;
+                    }
+                    let t = std::time::Instant::now();
+                    *lost = Some(t);
+                    self.connected.store(false, Ordering::SeqCst);
+                    // Give up after RECOVER_FOR if no attempt got through.
+                    let h = self.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(RECOVER_FOR + RECOVER_PAUSE);
+                        let mut lost = h.lost_at.lock().unwrap();
+                        if *lost == Some(t) {
+                            *lost = None;
+                            drop(lost);
+                            log::info!("Could not get the session back in {RECOVER_FOR:?}");
+                            h.status(
+                                "Connection lost".into(),
+                                "The connection didn't come back. Press Try again to reconnect (the customer will need to press Accept again).".into(),
+                                true,
+                            );
+                        }
+                    });
+                    t
+                }
+            }
+        };
+        log::info!("Connection dropped ({text}); trying to get it back");
+        let left = RECOVER_FOR.saturating_sub(started.elapsed()).as_secs();
+        self.status(
+            "Connection lost · reconnecting…".into(),
+            format!("Trying to get the session back (up to {left} more seconds)."),
+            false,
+        );
+        let h = self.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(RECOVER_PAUSE);
+            if *h.lost_at.lock().unwrap() != Some(started) {
+                return;
+            }
+            let retry = h.retry.lock().unwrap().clone();
+            if let Some(retry) = retry {
+                retry();
+            }
+        });
+        true
     }
 
     fn end_log(&self) {
@@ -325,7 +410,12 @@ impl InvokeUiSession for SlintSessionHandler {
         let installed = remote_installed(data);
         self.ui(move |w| w.set_remote_installed(installed));
     }
-    fn on_connected(&self, _conn_type: ConnType) {}
+    fn on_connected(&self, _conn_type: ConnType) {
+        self.connected.store(true, Ordering::SeqCst);
+        if self.lost_at.lock().unwrap().take().is_some() {
+            log::info!("Session is back");
+        }
+    }
     fn update_privacy_mode(&self) {}
 
     fn set_permission(&self, name: &str, value: bool) {
@@ -420,9 +510,11 @@ impl InvokeUiSession for SlintSessionHandler {
     }
 
     fn msgbox(&self, msgtype: &str, title: &str, text: &str, _link: &str, retry: bool) {
-        if msgtype == "success" {
+        if msgtype == "success" || self.recover(msgtype, title, text) {
             return;
         }
+        // Anything else (such as waiting for Accept) ends a recovery attempt.
+        *self.lost_at.lock().unwrap() = None;
         let (title, text) = match msgtype {
             "input-password" | "re-input-password" | "wait-remote-accept-nook" => (
                 "Waiting for the customer".to_owned(),
@@ -502,6 +594,31 @@ pub fn run(id: &str, args: Vec<String>) -> Result<(), slint::PlatformError> {
         std::thread::spawn(move || {
             let round = s.connection_round_state.lock().unwrap().new_round();
             crate::ui_session_interface::io_loop(s, round);
+        });
+    }
+
+    {
+        let s = session.clone();
+        *handler.retry.lock().unwrap() = Some(Arc::new(move || s.reconnect(false)));
+    }
+
+    // Same-network fallback: when both PCs sit behind one router, the direct TCP punch
+    // often hangs forever because the router won't hairpin. If we are still not connected
+    // after 8 seconds (no `on_connected` yet), retry once through our relay (hbbr).
+    if !force_relay {
+        let s = session.clone();
+        let h = handler.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            if !h.connected.load(Ordering::SeqCst) {
+                log::info!("Direct connection still pending after 8s; trying relay.");
+                h.status(
+                    "Connecting through the relay…".into(),
+                    "The direct route is slow or blocked, trying the relay server.".into(),
+                    false,
+                );
+                s.reconnect(true);
+            }
         });
     }
 
