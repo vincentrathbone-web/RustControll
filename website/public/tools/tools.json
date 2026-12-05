@@ -1,8 +1,8 @@
 {
   "format": 1,
   "publisher": "Controll IT Services",
-  "serial": 1796399075,
-  "generated": "2026-12-04T15:44:35Z",
+  "serial": 1796428946,
+  "generated": "2026-12-05T00:02:26Z",
   "categories": [
     {
       "os": "windows",
@@ -179,6 +179,31 @@
     {
       "os": "windows",
       "category": "licence",
+      "id": "licence.digital-activation",
+      "name": "Digital licence activation",
+      "description": "Activates Windows using a signed authorisation ticket through the Store licence service.",
+      "duration": "2 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Installs the right product key for this Windows edition",
+        "Builds a signed authorisation ticket for this PC",
+        "Submits it through the Windows Store licence service",
+        "Needs an internet connection to finish"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/licence/digital-activation/script.ps1",
+        "sha256": "0ef1583159750f709c919cf92f146c210bb4404ce1efb28396806efb5d714d2a"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "licence",
       "id": "licence.firmware-key",
       "name": "Activate with this PC's own key",
       "description": "Uses the Windows key the maker built into this PC.",
@@ -203,17 +228,41 @@
     {
       "os": "windows",
       "category": "licence",
-      "id": "licence.product-key",
-      "name": "Enter a product key",
-      "description": "Activates Windows with a key you bought.",
-      "duration": "1 min",
+      "id": "licence.kms4k",
+      "name": "Volume licence extension (KMS)",
+      "description": "Activates Windows Volume editions offline with an extended KMS timer written to the licence store.",
+      "duration": "1-2 min",
       "admin": true,
       "show_command_line": true,
       "changes": true,
       "reboot": false,
       "version": 1,
       "steps": [
-        "Installs the key you type",
+        "Checks this Windows uses a Volume (GVLK) key",
+        "Writes a KMS binding into the local licence store",
+        "Marks Windows as activated for 180 days (renews on every check)"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/licence/kms4k/script.ps1",
+        "sha256": "0a8353d6b6ce6502e86da269023fd80aba673f2ddd0852216f7e2374da65d418"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "licence",
+      "id": "licence.product-key",
+      "name": "Enter a product key",
+      "description": "Installs any Windows product key (retail, OEM or volume) and activates with Microsoft.",
+      "duration": "1 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 2,
+      "steps": [
+        "Installs the key you type (dashes are optional)",
         "Activates with Microsoft"
       ],
       "inputs": [
@@ -222,14 +271,38 @@
           "label": "Product key",
           "type": "text",
           "placeholder": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
-          "pattern": "^([A-Za-z0-9]{5}-){4}[A-Za-z0-9]{5}$",
+          "pattern": "^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$|^[A-Za-z0-9]{25}$",
           "required": true,
           "secret": true
         }
       ],
       "script": {
         "path": "windows/licence/product-key/script.ps1",
-        "sha256": "429148ad3f396820fd9445489ecfe5e7490b99edb3bd946aaf35aad755b2242c"
+        "sha256": "3220afe653c0bdf3040a8ae374d86f2d411c050ec39cd9cdead2d076cc2a19d1"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "licence",
+      "id": "licence.zerocid",
+      "name": "Offline activation (ZeroCID)",
+      "description": "Activates Windows offline by writing a zero confirmation ID into the licence store. Works with retail and OEM keys that support phone activation.",
+      "duration": "1-2 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Finds a product key that supports phone activation",
+        "Generates the Installation ID from Windows",
+        "Writes a confirmation back into the local licence store"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/licence/zerocid/script.ps1",
+        "sha256": "cc95986fec08b194add87dbfd99fae4a81a65ca54ed6a00c824621cf38de258e"
       },
       "list": null
     },
@@ -397,6 +470,32 @@
       "script": {
         "path": "windows/office/install-m365/script.ps1",
         "sha256": "8c06a47ff7ad96ca88bdb1663487f418628a347a7161b9e12736c582faef6be0"
+      },
+      "list": null
+    },
+    {
+      "os": "windows",
+      "category": "office",
+      "id": "office.licence-patch",
+      "name": "Office licence patch",
+      "description": "Patches Microsoft Office with a custom licensing DLL that intercepts licence checks.",
+      "duration": "2 min",
+      "admin": true,
+      "show_command_line": true,
+      "changes": true,
+      "reboot": false,
+      "version": 1,
+      "steps": [
+        "Finds every Office Click-to-Run installation on this PC",
+        "Clears the subscription licence blocks for each version",
+        "Writes a custom sppc.dll into Office's virtual System folder",
+        "Creates a symlink so Office can still reach the real sppc.dll",
+        "Works offline. Restart Office apps for the change to take effect"
+      ],
+      "inputs": [],
+      "script": {
+        "path": "windows/office/licence-patch/script.ps1",
+        "sha256": "33368a644b86ebf988e3b292952e89ccfd117198d37852a6aab5c7cd9a391b42"
       },
       "list": null
     },

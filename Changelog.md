@@ -2,6 +2,11 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-05 12:00
+
+- New: Signed tool list now includes offline Windows activation (KMS extension and ZeroCID).
+- Improved: Enter a product key accepts the key with or without dashes.
+
 ## 2026-12-04 16:58
 
 - New: Version 0.7.0 with all the changes below.
