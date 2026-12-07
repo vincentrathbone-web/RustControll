@@ -2,6 +2,14 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-07 15:30
+
+- New: Live tools keep updating while their screen is open.
+- New: Live core temperatures for each processor core.
+- New: Install many common apps from one tick list.
+- New: Each app being installed shows its own progress bar.
+- Improved: Long-running tools can now be stopped cleanly.
+
 ## 2026-12-07 13:15
 
 - New: Coloured icons beside every tool and tool group.

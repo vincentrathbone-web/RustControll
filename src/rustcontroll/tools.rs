@@ -81,6 +81,13 @@ pub struct Tool {
     pub changes: bool,
     #[serde(default)]
     pub reboot: bool,
+    /// Keeps running while its screen is open and stops when the support person leaves it
+    /// (SPEC.md: the script watches `RC_STOP_FILE`).
+    #[serde(default)]
+    pub live: bool,
+    /// Optional icon name for the Tools pane.
+    #[serde(default)]
+    pub icon: String,
     #[serde(default)]
     pub version: u32,
     #[serde(default)]

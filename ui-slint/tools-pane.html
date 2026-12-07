@@ -63,6 +63,7 @@ svg.g { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: rou
 [data-cat=network] { --c: #4b4bc8; --cb: #ebebff; }
 [data-cat=office] { --c: #c4362b; --cb: #ffe9e6; }
 [data-cat=cleanup] { --c: #555b63; --cb: #eceef1; }
+[data-cat=apps] { --c: #0a7ea4; --cb: #e2f3fa; }
 .search { position: sticky; top: -12px; z-index: 2; margin: -12px -16px 0; padding: 12px 16px 4px; background: var(--bg); }
 .search input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; font-size: 13px; background: var(--panel); }
 .groups { display: flex; flex-direction: column; gap: 12px; }
@@ -94,6 +95,15 @@ svg.g { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: rou
 .progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
 .progress-text { font-size: 11.5px; color: var(--muted); }
+.job { padding: 9px 12px; border-top: 1px solid var(--line-soft); }
+.job-top { display: flex; gap: 8px; font-size: 12.5px; align-items: baseline; }
+.job-top .k { font-weight: 600; }
+.job-top .v { color: var(--muted); font-size: 11.5px; }
+.job-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.job-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.job.ok .job-bar span { background: var(--ok); } .job.bad .job-bar span { background: var(--bad); } .job.warn .job-bar span { background: var(--warn); }
+.job-bar.busy span { width: 30% !important; animation: itemslide 1.2s ease-in-out infinite; }
+@keyframes itemslide { from { margin-left: -30%; } to { margin-left: 100%; } }
 .result { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
 .result.ok { background: var(--ok-bg); color: var(--ok-text); }
 .result.warn { background: var(--admin-bg); color: var(--admin-text); }
@@ -157,7 +167,7 @@ function problems(t) {
 }
 
 function newRun(no) {
-  return { no, lines: [], rows: [], progress: null, progressText: '', result: null, links: [], fixes: [], reboot: false, done: false, code: null, termEl: null, shown: 0 };
+  return { no, lines: [], rows: [], items: [], progress: null, progressText: '', result: null, links: [], fixes: [], reboot: false, done: false, code: null, termEl: null, shown: 0 };
 }
 function ingest(r, k, t) {
   let m;
@@ -169,9 +179,18 @@ function ingest(r, k, t) {
       let tone = '';
       const bar = value.lastIndexOf('|');
       if (bar >= 0 && ['', 'ok', 'warn', 'bad'].includes(value.slice(bar + 1).trim())) { tone = value.slice(bar + 1).trim(); value = value.slice(0, bar); }
-      r.rows.push({ label: body.slice(0, eq), value, tone });
+      const label = body.slice(0, eq);
+      // A live tool repeats its rows: each one updates in place.
+      const old = r.live ? r.rows.find((x) => x.label === label) : null;
+      if (old) { old.value = value; old.tone = tone; } else r.rows.push({ label, value, tone });
     }
-    r.lines.push({ t, k: 'proto' });
+    if (!r.live) r.lines.push({ t, k: 'proto' });
+  } else if ((m = /^ITEM ([^=]+)=(\d{1,3}|-)(?: ([^|]*))?(?:\|(ok|warn|bad)?)?$/.exec(t))) {
+    // One entry of a multi-step job (an app being installed): updates in place, with its own bar.
+    const label = m[1].trim();
+    const it = { label, pct: m[2] === '-' ? null : Math.min(100, Number(m[2])), text: (m[3] || '').trim(), tone: m[4] || '' };
+    const old = r.items.find((x) => x.label === label);
+    if (old) Object.assign(old, it); else r.items.push(it);
   } else if ((m = /^PROGRESS (\d{1,3})(?: (.*))?$/.exec(t))) {
     r.progress = Math.min(100, Number(m[1]));
     r.progressText = m[2] || '';
@@ -195,6 +214,7 @@ function ingest(r, k, t) {
 function runTone(r) {
   if (!r || !r.done) return '';
   if (r.result) return r.result.tone;
+  if (r.live) return '';
   return r.code === 0 ? 'ok' : 'fail';
 }
 
@@ -219,7 +239,7 @@ window.rcRecv = (msg) => {
       S.choices[msg.id] = msg.items || [];
       if (msg.error) toast(msg.error); else toast(`${(msg.items || []).length} items listed`);
       break;
-    case 'started': S.busy = msg.id; S.runs[msg.id] = newRun(msg.run); S.peek[msg.id] = false; break;
+    case 'started': S.busy = msg.id; S.runs[msg.id] = newRun(msg.run); S.runs[msg.id].live = !!(tool(msg.id) || {}).live; S.peek[msg.id] = false; break;
     case 'line': {
       const r = Object.values(S.runs).find((x) => x.no === msg.run);
       if (r) ingest(r, msg.k, msg.s);
@@ -245,8 +265,10 @@ function schedule() {
   requestAnimationFrame(() => { queued = false; render(); });
 }
 
-function open(id) { S.view = 'tool'; S.sel = id; S.confirm = null; render(); document.querySelector('.body').scrollTop = 0; }
-function back() { S.view = 'list'; S.sel = null; S.confirm = null; render(); }
+// Leaving a live tool's screen stops it (it runs only while you watch).
+function leave() { const t = S.sel ? tool(S.sel) : null; if (t && t.live && S.busy === t.id) post({ t: 'stop' }); }
+function open(id) { if (S.sel !== id) leave(); S.view = 'tool'; S.sel = id; S.confirm = null; render(); document.querySelector('.body').scrollTop = 0; }
+function back() { leave(); S.view = 'list'; S.sel = null; S.confirm = null; render(); }
 
 function render() {
   const app = document.getElementById('app');
@@ -328,6 +350,8 @@ const GLYPHS = {
   flame: '<path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2.5 3 0-3-1-6 0-9z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  thermo: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
+  package: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
   factory: '<path d="M3 21V10l6 4v-4l6 4V5h6v16z"/><path d="M3 21h18"/>',
 };
 const TOOL_ICONS = {
@@ -337,12 +361,12 @@ const TOOL_ICONS = {
   'system.store-app-updates': 'bag', 'system.startup-apps': 'listCheck', 'system.startup-off': 'power', 'system.startup-on': 'power',
   'system.maker-updates': 'factory', 'system.maker-install': 'download',
   'repair.system-files': 'fileCheck', 'repair.windows-image': 'layers', 'repair.disk-health': 'disk', 'repair.windows-update-reset': 'refresh', 'repair.recent-errors': 'alert',
-  'hardware.find-faults': 'search', 'hardware.disk-wear': 'disk', 'hardware.disk-speed': 'gauge', 'hardware.stress-test': 'flame', 'hardware.memory-test': 'memory', 'hardware.memory-result': 'pulse',
+  'hardware.find-faults': 'search', 'hardware.disk-wear': 'disk', 'hardware.disk-speed': 'gauge', 'hardware.stress-test': 'flame', 'hardware.memory-test': 'memory', 'hardware.memory-result': 'pulse', 'hardware.core-temps': 'thermo', 'apps.install': 'package',
   'network.flush-dns': 'zap', 'network.reset': 'refresh', 'network.test-connection': 'globe', 'network.speed-test': 'gauge', 'network.wifi-channels': 'wifi',
   'office.install-m365': 'apps', 'office.licence-patch': 'key', 'office.office-edition': 'swap', 'office.windows-edition': 'swap',
   'cleanup.disk-space': 'trash', 'cleanup.mcafee': 'shieldX', 'cleanup.store-apps': 'bag',
 };
-const CAT_ICONS = { licence: 'key', security: 'shield', system: 'monitor', repair: 'wrench', hardware: 'chip', network: 'globe', office: 'apps', cleanup: 'trash' };
+const CAT_ICONS = { licence: 'key', security: 'shield', system: 'monitor', repair: 'wrench', hardware: 'chip', network: 'globe', office: 'apps', cleanup: 'trash', apps: 'package' };
 function glyph(name) {
   const s = document.createElement('span');
   s.innerHTML = `<svg class="g" viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[name] || GLYPHS.wrench}</svg>`;
@@ -464,10 +488,23 @@ function liveView(t, r) {
   if (!r) return [];
   const running = !r.done;
   const out = [];
+  if (r.items.length) {
+    out.push(h('div', { class: 'status-card' },
+      h('div', { class: 'status-head' }, h('span', null, 'PROGRESS'), h('span', { class: 'grow' }),
+        h('span', null, `${r.items.filter((x) => x.pct === 100 || x.tone === 'bad').length} of ${r.items.length} finished`)),
+      r.items.map((x) => {
+        const busy = x.pct == null && !r.done;
+        return h('div', { class: 'job ' + x.tone },
+          h('div', { class: 'job-top' }, h('span', { class: 'k' }, x.label), h('span', { class: 'v' }, x.text), h('span', { class: 'grow' }),
+            h('span', { class: 'v' }, x.pct == null || x.tone === 'bad' ? '' : `${x.pct}%`)),
+          h('div', { class: 'job-bar' + (busy ? ' busy' : ''), role: 'progressbar', 'aria-label': x.label, 'aria-valuenow': x.pct == null ? undefined : x.pct, 'aria-valuemin': 0, 'aria-valuemax': 100 },
+            h('span', { style: `width:${x.pct == null ? 0 : x.pct}%` })));
+      })));
+  }
   if (!t.show_command_line && !S.peek[t.id]) {
     out.push(h('div', { class: 'status-card' },
       h('div', { class: 'status-head' }, h('span', null, 'RESULT'), h('span', { class: 'grow' }),
-        running ? h('span', null, 'Checking…') : null,
+        running ? h('span', null, r.live ? 'Live, updating every second' : 'Checking…') : null,
         h('button', { class: 'linkbtn', onclick: () => { S.peek[t.id] = true; schedule(); } }, 'Show the command line')),
       r.rows.length ? r.rows.map((x) => h('div', { class: 'srow' }, h('div', { class: 'dot ' + x.tone }), h('div', null, h('div', { class: 'k' }, x.label), h('div', { class: 'v' }, x.value))))
         : h('div', { class: 'status-hint' }, running ? (t.admin && !r.lines.some((l) => l.k === 'out') ? 'Waiting for Yes on the Windows prompt…' : 'Reading the status from Windows…') : 'Nothing to show.')));
@@ -501,7 +538,8 @@ function toolView(t) {
     t.admin ? h('span', { class: 'chip admin' }, 'Needs admin rights') : null,
     t.duration ? h('span', { class: 'chip' }, t.duration) : null,
     h('span', { class: 'chip' }, t.changes ? 'Changes this PC' : 'Read-only'),
-    t.reboot ? h('span', { class: 'chip' }, 'Restart needed') : null));
+    t.reboot ? h('span', { class: 'chip' }, 'Restart needed') : null,
+    t.live ? h('span', { class: 'chip' }, 'Live: stops when you leave this screen') : null));
   if ((t.steps || []).length) out.push(h('ul', { class: 'steps' }, t.steps.map((s) => h('li', null, s))));
   out.push(inputsView(t, running, bad));
 
@@ -535,8 +573,8 @@ function toolView(t) {
   out.push(h('div', { class: 'run-row' },
     h('button', { class: 'runbtn', disabled: !!S.busy || !!S.listing || Object.keys(bad).length > 0, onclick: () => {
       if (t.changes) { S.confirm = t.id; schedule(); } else start(t);
-    } }, running ? 'Running…' : (r && r.done ? (t.show_command_line ? 'Run again' : 'Check again') : runLabel)),
-    running && !t.admin ? h('button', { class: 'btn', style: 'height:40px', onclick: () => post({ t: 'stop' }) }, 'Stop') : null));
+    } }, running ? (t.live ? 'Live…' : 'Running…') : (t.live ? 'Start' : (r && r.done ? (t.show_command_line ? 'Run again' : 'Check again') : runLabel))),
+    running && (!t.admin || t.live) ? h('button', { class: 'btn', style: 'height:40px', onclick: () => post({ t: 'stop' }) }, 'Stop') : null));
   return out;
 }
 

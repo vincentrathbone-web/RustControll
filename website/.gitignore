@@ -2,3 +2,5 @@ node_modules/
 dist/
 .astro/
 .wrangler/
+# Third-party files hosted for the tools (NetScan includes a licence): on the live site only, never in git.
+public/bin/

@@ -51,6 +51,18 @@ struct State {
     pid: Option<u32>,
     elevated: bool,
     done: bool,
+    /// The script sees this path as `RC_STOP_FILE`; creating it asks the script to stop.
+    stop_file: Option<PathBuf>,
+    stop_wanted: bool,
+}
+
+impl State {
+    fn ask_to_stop(&mut self) {
+        self.stop_wanted = true;
+        if let Some(f) = &self.stop_file {
+            let _ = fs::write(f, b"stop");
+        }
+    }
 }
 
 /// A running (or finished) job.
@@ -66,25 +78,44 @@ impl Handle {
         self.lock().done
     }
 
-    /// Stops a run that is not elevated. An elevated one can only be ended from Task Manager.
+    /// Asks the run to stop: first through `RC_STOP_FILE` (scripts that watch it clean up and
+    /// exit), then, for a run that is not elevated, by ending it after 3 seconds. An elevated
+    /// run that does not watch the file can only be ended from Task Manager.
     pub fn stop(&self) -> Result<(), String> {
-        let s = self.lock();
+        let mut s = self.lock();
         if s.done {
             return Ok(());
         }
+        s.ask_to_stop();
         if s.elevated {
-            return Err("A tool running as administrator can't be stopped from here.".into());
+            return Ok(());
         }
         let Some(pid) = s.pid else {
-            return Err("It has not started yet.".into());
+            return Ok(());
         };
         drop(s);
-        Command::new("taskkill")
-            .args(["/T", "/F", "/PID", &pid.to_string()])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .map_err(|e| e.to_string())?;
+        let h = self.clone();
+        thread::spawn(move || {
+            for _ in 0..30 {
+                if h.is_done() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+            let _ = Command::new("taskkill")
+                .args(["/T", "/F", "/PID", &pid.to_string()])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+        });
         Ok(())
+    }
+
+    fn set_stop_file(&self, f: PathBuf) {
+        let mut s = self.lock();
+        s.stop_file = Some(f);
+        if s.stop_wanted {
+            s.ask_to_stop();
+        }
     }
 }
 
@@ -161,9 +192,10 @@ fn plain_wrapper(script: &Path) -> String {
 
 /// The elevated side: checks the hash, copies the script into an admin-only folder, sets the
 /// inputs from the inputs file (then deletes it), runs the copy and logs every line.
-fn elevated_wrapper(script: &Path, sha256: &str, inputs: &Path, log: &Path) -> String {
+fn elevated_wrapper(script: &Path, sha256: &str, inputs: &Path, log: &Path, stop: &Path) -> String {
     format!(
         "$log = {log}\r\n\
+         $env:RC_STOP_FILE = {stop}\r\n\
          $ProgressPreference = 'SilentlyContinue'\r\n\
          function Out-RcLine([string]$t) {{ [IO.File]::AppendAllText($log, $t + \"`n\", (New-Object System.Text.UTF8Encoding $false)) }}\r\n\
          $code = 0\r\n\
@@ -192,6 +224,7 @@ fn elevated_wrapper(script: &Path, sha256: &str, inputs: &Path, log: &Path) -> S
         log = ps_quote(&log.display().to_string()),
         src = ps_quote(&script.display().to_string()),
         inputs = ps_quote(&inputs.display().to_string()),
+        stop = ps_quote(&stop.display().to_string()),
     )
 }
 
@@ -238,6 +271,8 @@ fn run(job: &Job, h: &Handle, emit: &impl Fn(Event)) -> Result<i32, String> {
 fn run_in(job: &Job, h: &Handle, emit: &impl Fn(Event), dir: &Path) -> Result<i32, String> {
     let script = dir.join("script.ps1");
     fs::write(&script, &job.script).map_err(|e| e.to_string())?;
+    let stop_file = dir.join("stop");
+    h.set_stop_file(stop_file.clone());
     let elevated_now = crate::platform::is_elevated(None).unwrap_or(false);
 
     if !job.admin || elevated_now {
@@ -261,6 +296,7 @@ fn run_in(job: &Job, h: &Handle, emit: &impl Fn(Event), dir: &Path) -> Result<i3
         for (k, v) in &job.inputs {
             cmd.env(format!("RC_INPUT_{k}"), v);
         }
+        cmd.env("RC_STOP_FILE", &stop_file);
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("Could not start PowerShell: {e}"))?;
@@ -304,7 +340,7 @@ fn run_in(job: &Job, h: &Handle, emit: &impl Fn(Event), dir: &Path) -> Result<i3
         .map(|(k, v)| format!("{k}\t{}\r\n", STANDARD.encode(v.as_bytes())))
         .collect();
     fs::write(&inputs, lines).map_err(|e| e.to_string())?;
-    let elevated = encode_command(&elevated_wrapper(&script, &job.sha256, &inputs, &log));
+    let elevated = encode_command(&elevated_wrapper(&script, &job.sha256, &inputs, &log, &stop_file));
     {
         let mut s = h.lock();
         s.elevated = true;
@@ -387,7 +423,7 @@ mod tests {
         let dir = PathBuf::from(r"C:\Temp\rc-tools-1");
         let texts = [
             plain_wrapper(&dir.join("script.ps1")),
-            elevated_wrapper(&dir.join("script.ps1"), &"a".repeat(64), &dir.join("inputs.txt"), &dir.join("out.log")),
+            elevated_wrapper(&dir.join("script.ps1"), &"a".repeat(64), &dir.join("inputs.txt"), &dir.join("out.log"), &dir.join("stop")),
             launcher("QUJD"),
         ];
         for text in texts {
@@ -415,6 +451,7 @@ mod tests {
             &"a".repeat(64),
             &dir.join("inputs.txt"),
             &dir.join("out.log"),
+            &dir.join("stop"),
         );
         let cmd = encode_command(&launcher(&encode_command(&el)));
         // Windows allows 32,767 characters on a command line.

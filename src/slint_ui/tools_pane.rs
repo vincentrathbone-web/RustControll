@@ -65,6 +65,8 @@ struct Shared {
     busy: bool,
     run: Option<Handle>,
     run_no: u64,
+    /// The run is a live tool: it stops when its screen or the pane closes.
+    live: bool,
 }
 
 static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
@@ -217,6 +219,7 @@ pub fn close(w: &ClientConnection) {
         return;
     }
     w.set_tools_open(false);
+    stop_live();
     PLACER.with(|p| *p.borrow_mut() = None);
     VIEW.with(|v| {
         if let Some(v) = v.borrow_mut().as_mut() {
@@ -305,7 +308,10 @@ fn on_message(on_close: &dyn Fn(), body: &str) {
                 super::open_link(url);
             }
         }
-        "close" => on_close(),
+        "close" => {
+            stop_live();
+            on_close()
+        }
         _ => {}
     }
 }
@@ -319,7 +325,7 @@ fn list_message(b: &Bundle) -> serde_json::Value {
                 "id": t.id, "category": t.category, "name": t.name, "description": t.description,
                 "duration": t.duration, "admin": t.admin, "show_command_line": t.show_command_line,
                 "changes": t.changes, "reboot": t.reboot, "steps": t.steps, "inputs": t.inputs,
-                "has_list": t.list.is_some(),
+                "has_list": t.list.is_some(), "live": t.live, "icon": t.icon,
             })
         })
         .collect();
@@ -414,6 +420,22 @@ fn release() {
     let mut s = shared();
     s.busy = false;
     s.run = None;
+    s.live = false;
+}
+
+/// Stops a live tool (one that runs while its screen is open), for example when the session
+/// ends or the pane closes. Other tools keep running.
+pub fn stop_live() {
+    let run = {
+        let s = shared();
+        if !s.live {
+            return;
+        }
+        s.run.clone()
+    };
+    if let Some(h) = run {
+        let _ = h.stop();
+    }
 }
 
 /// Runs the tool's `list.ps1` and sends the pick list it prints (`CHOICE value=Label`).
@@ -489,6 +511,7 @@ fn run_tool(id: String, inputs: serde_json::Value) {
     let no = {
         let mut s = shared();
         s.run_no += 1;
+        s.live = tool.live;
         s.run_no
     };
     log::info!("tools: running {} (version {})", tool.id, tool.version);
