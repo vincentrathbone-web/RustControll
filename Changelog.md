@@ -2,6 +2,11 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-07 11:31
+
+- New: Version 0.7.1 released for both apps.
+- Fixed: Support app can type in customer command windows again.
+
 ## 2026-12-05 18:30
 
 - Fixed: Typing, Enter and paste now work in command windows.
