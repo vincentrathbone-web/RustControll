@@ -2,6 +2,10 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-07 13:15
+
+- New: Coloured icons beside every tool and tool group.
+
 ## 2026-12-07 12:30
 
 - New: Search box at the top of the tools list.

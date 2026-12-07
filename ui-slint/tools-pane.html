@@ -49,6 +49,20 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .item .chev { color: var(--none); font-size: 18px; }
 .dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; background: var(--none); }
 .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad, .dot.fail { background: var(--bad); }
+.ico { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--cb, var(--chip-bg)); color: var(--c, var(--muted)); }
+.ico svg { width: 18px; height: 18px; }
+.top .ico { width: 28px; height: 28px; }
+.group { display: flex; align-items: center; gap: 6px; }
+.group svg { width: 13px; height: 13px; color: var(--c, var(--muted)); }
+svg.g { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[data-cat=licence] { --c: #8e44ad; --cb: #f3e8fb; }
+[data-cat=security] { --c: #1f8a3b; --cb: #e3f6e8; }
+[data-cat=system] { --c: #0066cc; --cb: #e5f0ff; }
+[data-cat=repair] { --c: #b85c00; --cb: #fff1e0; }
+[data-cat=hardware] { --c: #0f7d72; --cb: #e0f5f2; }
+[data-cat=network] { --c: #4b4bc8; --cb: #ebebff; }
+[data-cat=office] { --c: #c4362b; --cb: #ffe9e6; }
+[data-cat=cleanup] { --c: #555b63; --cb: #eceef1; }
 .search { position: sticky; top: -12px; z-index: 2; margin: -12px -16px 0; padding: 12px 16px 4px; background: var(--bg); }
 .search input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; font-size: 13px; background: var(--panel); }
 .groups { display: flex; flex-direction: column; gap: 12px; }
@@ -248,6 +262,7 @@ function render() {
   const focusId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fid : null;
   const top = h('div', { class: 'top' },
     t ? h('button', { class: 'iconbtn', title: 'Back to all tools', 'aria-label': 'Back to all tools', onclick: back }, '‹') : null,
+    t ? toolIcon(t) : null,
     h('h1', null, t ? t.name : 'Tools'),
     !t && S.status !== 'loading' ? h('button', { class: 'iconbtn', title: 'Get the list again', 'aria-label': 'Get the list again', onclick: () => post({ t: 'refresh' }) }, '↻') : null,
     S.closable ? h('button', { class: 'iconbtn', title: 'Close the tools', 'aria-label': 'Close the tools', onclick: () => post({ t: 'close' }) }, '×') : null);
@@ -281,6 +296,61 @@ function updateLive(live, t) {
 function stickTerminal(root) {
   const term = root.querySelector('.term-body');
   if (term && term.dataset.stick !== '0') term.scrollTop = term.scrollHeight;
+}
+
+/* ---------- icons ---------- */
+// Line icons drawn on a 24x24 grid. A tool's own "icon" field wins, then its id, then its group.
+const GLYPHS = {
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M13.5 9.5l2 2"/>',
+  shield: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+  shieldCheck: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  shieldX: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  chip: '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  power: '<path d="M12 3v8"/><path d="M7 6.5a7 7 0 1 0 10 0"/>',
+  listCheck: '<path d="M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  wrench: '<path d="M15 4a5 5 0 0 0-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0 0 20 9l-3 3-3-1-1-3z"/>',
+  fileCheck: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  disk: '<rect x="3" y="12" width="18" height="8" rx="2"/><path d="M5 12l2.5-7h9L19 12"/><path d="M7 16h.01M14 16h3"/>',
+  alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+  wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  gauge: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/>',
+  zap: '<path d="M13 3L4 14h7l-1 7 9-11h-7z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  apps: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
+  memory: '<rect x="3" y="7" width="18" height="9" rx="1"/><path d="M7 10.5v2M11 10.5v2M15 10.5v2M6 16v3M10 16v3M14 16v3M18 16v3"/>',
+  flame: '<path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2.5 3 0-3-1-6 0-9z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  factory: '<path d="M3 21V10l6 4v-4l6 4V5h6v16z"/><path d="M3 21h18"/>',
+};
+const TOOL_ICONS = {
+  'licence.check-status': 'key', 'licence.product-key': 'key', 'licence.firmware-key': 'chip', 'licence.digital-activation': 'key', 'licence.kms4k': 'key', 'licence.zerocid': 'key',
+  'security.defender-status': 'shield', 'security.defender-turn-on': 'shieldCheck',
+  'system.pc-specs': 'monitor', 'system.drivers': 'chip', 'system.driver-updates': 'download', 'system.update-check': 'refresh', 'system.windows-updates': 'download',
+  'system.store-app-updates': 'bag', 'system.startup-apps': 'listCheck', 'system.startup-off': 'power', 'system.startup-on': 'power',
+  'system.maker-updates': 'factory', 'system.maker-install': 'download',
+  'repair.system-files': 'fileCheck', 'repair.windows-image': 'layers', 'repair.disk-health': 'disk', 'repair.windows-update-reset': 'refresh', 'repair.recent-errors': 'alert',
+  'hardware.find-faults': 'search', 'hardware.disk-wear': 'disk', 'hardware.disk-speed': 'gauge', 'hardware.stress-test': 'flame', 'hardware.memory-test': 'memory', 'hardware.memory-result': 'pulse',
+  'network.flush-dns': 'zap', 'network.reset': 'refresh', 'network.test-connection': 'globe', 'network.speed-test': 'gauge', 'network.wifi-channels': 'wifi',
+  'office.install-m365': 'apps', 'office.licence-patch': 'key', 'office.office-edition': 'swap', 'office.windows-edition': 'swap',
+  'cleanup.disk-space': 'trash', 'cleanup.mcafee': 'shieldX', 'cleanup.store-apps': 'bag',
+};
+const CAT_ICONS = { licence: 'key', security: 'shield', system: 'monitor', repair: 'wrench', hardware: 'chip', network: 'globe', office: 'apps', cleanup: 'trash' };
+function glyph(name) {
+  const s = document.createElement('span');
+  s.innerHTML = `<svg class="g" viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[name] || GLYPHS.wrench}</svg>`;
+  return s.firstChild;
+}
+function toolIcon(t) {
+  const name = (t.icon && GLYPHS[t.icon]) ? t.icon : TOOL_ICONS[t.id] || CAT_ICONS[t.category] || 'wrench';
+  return h('span', { class: 'ico', 'data-cat': t.category, 'aria-hidden': 'true' }, glyph(name));
 }
 
 function listView() {
@@ -317,11 +387,12 @@ function toolGroups() {
     const ts = L.tools.filter((x) => x.category === c.id
       && words.every((w) => `${x.name} ${x.description || ''} ${c.name} ${x.id}`.toLowerCase().includes(w)));
     if (!ts.length) continue;
-    out.push(h('div', { class: 'group' }, c.name));
+    out.push(h('div', { class: 'group', 'data-cat': c.id }, glyph(CAT_ICONS[c.id] || 'wrench'), c.name));
     out.push(h('div', { class: 'list' }, ts.map((x) => {
       const r = S.runs[x.id];
       const tone = runTone(r);
       return h('button', { class: 'item', onclick: () => open(x.id) },
+        toolIcon(x),
         h('div', { class: 'txt' }, h('div', { class: 'name' }, x.name), h('div', { class: 'desc' }, x.description)),
         S.busy === x.id ? h('span', { class: 'note' }, 'Running…') : tone ? h('span', { class: 'dot ' + tone, title: 'Last run' }) : null,
         h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
