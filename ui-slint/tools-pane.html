@@ -64,6 +64,7 @@ svg.g { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: rou
 [data-cat=office] { --c: #c4362b; --cb: #ffe9e6; }
 [data-cat=cleanup] { --c: #555b63; --cb: #eceef1; }
 [data-cat=apps] { --c: #0a7ea4; --cb: #e2f3fa; }
+[data-cat=portable] { --c: #a0522d; --cb: #fbeee6; }
 .search { position: sticky; top: -12px; z-index: 2; margin: -12px -16px 0; padding: 12px 16px 4px; background: var(--bg); }
 .search input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; font-size: 13px; background: var(--panel); }
 .groups { display: flex; flex-direction: column; gap: 12px; }
@@ -353,6 +354,10 @@ const GLYPHS = {
   thermo: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
   package: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
   factory: '<path d="M3 21V10l6 4v-4l6 4V5h6v16z"/><path d="M3 21h18"/>',
+  battery: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 11v2M6 10v4M9 10v4"/>',
+  usb: '<rect x="8" y="2" width="8" height="7" rx="1"/><path d="M6 9h12v9a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z"/><path d="M10.5 5h.01M13.5 5h.01"/>',
+  network: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
 };
 const TOOL_ICONS = {
   'licence.check-status': 'key', 'licence.product-key': 'key', 'licence.firmware-key': 'chip', 'licence.digital-activation': 'key', 'licence.kms4k': 'key', 'licence.zerocid': 'key',
@@ -366,7 +371,7 @@ const TOOL_ICONS = {
   'office.install-m365': 'apps', 'office.licence-patch': 'key', 'office.office-edition': 'swap', 'office.windows-edition': 'swap',
   'cleanup.disk-space': 'trash', 'cleanup.mcafee': 'shieldX', 'cleanup.store-apps': 'bag',
 };
-const CAT_ICONS = { licence: 'key', security: 'shield', system: 'monitor', repair: 'wrench', hardware: 'chip', network: 'globe', office: 'apps', cleanup: 'trash', apps: 'package' };
+const CAT_ICONS = { licence: 'key', security: 'shield', system: 'monitor', repair: 'wrench', hardware: 'chip', network: 'globe', office: 'apps', cleanup: 'trash', apps: 'package', portable: 'briefcase' };
 function glyph(name) {
   const s = document.createElement('span');
   s.innerHTML = `<svg class="g" viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[name] || GLYPHS.wrench}</svg>`;

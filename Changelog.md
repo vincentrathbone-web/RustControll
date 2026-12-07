@@ -8,6 +8,7 @@ What changed in RustControll, newest first, in plain words.
 - New: Live core temperatures for each processor core.
 - New: Install many common apps from one tick list.
 - New: Each app being installed shows its own progress bar.
+- New: Portable tools group with its own icons.
 - Improved: Long-running tools can now be stopped cleanly.
 
 ## 2026-12-07 13:15
