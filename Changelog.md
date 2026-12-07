@@ -2,6 +2,12 @@
 
 What changed in RustControll, newest first, in plain words.
 
+## 2026-12-07 12:30
+
+- New: Search box at the top of the tools list.
+- New: Hardware tools to find faulty parts and test drives.
+- New: Check and install Dell, Lenovo and HP updates.
+
 ## 2026-12-07 11:31
 
 - New: Version 0.7.1 released for both apps.

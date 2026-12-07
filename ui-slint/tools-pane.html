@@ -49,6 +49,9 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .item .chev { color: var(--none); font-size: 18px; }
 .dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; background: var(--none); }
 .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad, .dot.fail { background: var(--bad); }
+.search { position: sticky; top: -12px; z-index: 2; margin: -12px -16px 0; padding: 12px 16px 4px; background: var(--bg); }
+.search input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; font-size: 13px; background: var(--panel); }
+.groups { display: flex; flex-direction: column; gap: 12px; }
 .foot { font-size: 11.5px; color: var(--muted); line-height: 1.5; padding-top: 4px; }
 .desc-big { font-size: 13px; color: var(--muted); line-height: 1.45; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -97,7 +100,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 const S = {
   status: 'loading', error: '', list: null, view: 'list', sel: null,
   vals: {}, choices: {}, listing: null, scripts: {}, scriptErr: {}, showScript: {},
-  runs: {}, busy: null, confirm: null, peek: {},
+  runs: {}, busy: null, confirm: null, peek: {}, q: '',
   closable: true, // false in the connection window, where the tools are the main part
 };
 
@@ -290,8 +293,29 @@ function listView() {
   }
   const L = S.list;
   const out = [];
+  // Typing only redraws the groups, so the search box keeps its focus and caret.
+  out.push(h('div', { class: 'search' }, h('input', {
+    type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', value: S.q,
+    autocomplete: 'off', spellcheck: 'false', 'data-fid': 'search',
+    oninput: (e) => { S.q = e.target.value; const g = document.querySelector('.groups'); if (g) g.replaceChildren(...toolGroups()); },
+    onkeydown: (e) => { if (e.key === 'Escape' && S.q) { e.preventDefault(); e.target.value = ''; e.target.dispatchEvent(new Event('input')); } },
+  })));
+  out.push(h('div', { class: 'groups' }, toolGroups()));
+  const when = L.generated ? new Date(L.generated) : null;
+  out.push(h('div', { class: 'foot' }, `Signed by ${L.publisher || 'your support company'}`,
+    when && !isNaN(when) ? ` · list from ${when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
+    '. Every script is checked before it runs.'));
+  return out;
+}
+
+// Every word typed must appear in the tool's name, description, group or id.
+function toolGroups() {
+  const L = S.list;
+  const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const out = [];
   for (const c of L.categories) {
-    const ts = L.tools.filter((x) => x.category === c.id);
+    const ts = L.tools.filter((x) => x.category === c.id
+      && words.every((w) => `${x.name} ${x.description || ''} ${c.name} ${x.id}`.toLowerCase().includes(w)));
     if (!ts.length) continue;
     out.push(h('div', { class: 'group' }, c.name));
     out.push(h('div', { class: 'list' }, ts.map((x) => {
@@ -303,10 +327,7 @@ function listView() {
         h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
     })));
   }
-  const when = L.generated ? new Date(L.generated) : null;
-  out.push(h('div', { class: 'foot' }, `Signed by ${L.publisher || 'your support company'}`,
-    when && !isNaN(when) ? ` · list from ${when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
-    '. Every script is checked before it runs.'));
+  if (!out.length) out.push(h('div', { class: 'note' }, `No tools match “${S.q.trim()}”.`));
   return out;
 }
 
